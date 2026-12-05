@@ -1,0 +1,12 @@
+KPUnityDemo/[Ll]ibrary/
+KPUnityDemo/[Tt]emp/
+KPUnityDemo/[Oo]bj/
+KPUnityDemo/[Bb]uild/
+KPUnityDemo/[Bb]uilds/
+KPUnityDemo/[Ll]ogs/
+KPUnityDemo/[Uu]ser[Ss]ettings/
+KPUnityDemo/*.csproj
+KPUnityDemo/*.sln
+KPUnityDemo/.vs/
+KPUnityDemo/.idea/
+KPUnityDemo/.vscode/

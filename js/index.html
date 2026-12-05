@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KazoePlus JS Demo</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; }
+    h2 { font-size: 15px; margin: 20px 0 8px; color: #555; }
+    button { margin: 4px 4px 4px 0; padding: 8px 12px; font-size: 14px; }
+    #info { font-size: 13px; color: #333; background: #f5f5f5; padding: 8px; }
+    #log { font: 12px/1.5 monospace; background: #111; color: #ddd; padding: 8px; height: 220px; overflow: auto; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>KazoePlus JS Demo</h1>
+  <p>按钮对应接入文档（docs/js-sdk.md）里的接口和埋点场景。打开浏览器开发者工具的 Console 看 SDK 的日志（<code>[KazoePlus] 调试：xxx → ok</code>）。</p>
+  <div id="info"></div>
+
+  <h2>角色</h2>
+  <button onclick="demo.login('R-1001', 12)">登录角色 R-1001（区服 12）</button>
+  <button onclick="demo.login('R-2002', 15)">切换角色 R-2002（区服 15）</button>
+  <button onclick="demo.logout()">登出</button>
+
+  <h2>事件</h2>
+  <button onclick="demo.pay()">充值成功</button>
+  <button onclick="demo.stage()">关卡结束</button>
+  <button onclick="demo.guide()">新手引导第 5 步</button>
+  <button onclick="demo.flush()">立即发送（flush）</button>
+
+  <h2>授权</h2>
+  <button onclick="demo.optIn()">玩家同意采集</button>
+  <button onclick="demo.optOut()">玩家拒绝采集</button>
+
+  <h2>本页操作记录</h2>
+  <div id="log"></div>
+
+  <script src="config.js"></script>
+  <script src="kazoeplus.js"></script>
+  <script>
+    // 1. 初始化：页面加载后尽早调用一次
+    KazoePlus.init({
+      ...window.KP_DEMO_CONFIG,
+      requireConsent: false,                         // 需要先征求同意的地区改成 true，同意后调用 optInTracking()
+      autoTrack: { pageview: true, pageHide: true }, // 自动采集 kp_pageview、kp_page_hide
+    })
+    // 2. 紧跟在 init 后面设置公共属性：kp_pageview 也会带上
+    const channel = new URLSearchParams(location.search).get("channel") || "official"
+    KazoePlus.setSuperProperties({ channel })
+
+    const logEl = document.getElementById("log")
+    const log = (s) => { logEl.textContent += new Date().toLocaleTimeString() + "  " + s + "\n"; logEl.scrollTop = 1e9 }
+    const showInfo = () => {
+      document.getElementById("info").textContent =
+        `SDK ${KazoePlus.VERSION}　设备 ID：${KazoePlus.getDistinctId()}　渠道：${channel}`
+    }
+    showInfo()
+
+    window.demo = {
+      login(roleId, serverId) {
+        KazoePlus.login(roleId)                              // 之后每条事件都带 #account_id
+        KazoePlus.setSuperProperties({ server_id: serverId }) // 之后每条事件都带区服
+        KazoePlus.track("role_login", { role_level: 10 })
+        log(`login(${roleId})，公共属性 server_id=${serverId}，track role_login`)
+      },
+      logout() {
+        KazoePlus.track("role_logout")                       // 先记事件（这条还带着角色 ID）
+        KazoePlus.logout()
+        KazoePlus.unsetSuperProperty("server_id")
+        log("track role_logout，logout()")
+      },
+      pay() {
+        KazoePlus.track("pay_success", {
+          order_id: "20261201000123456789",                  // 长数字 ID 用字符串
+          product_id: "gem_pack_6", amount: 6.0, currency: "CNY", pay_channel: "alipay",
+        })
+        log("track pay_success")
+      },
+      stage() {
+        KazoePlus.track("stage_end", { stage_id: "1-4", result: "win", duration_sec: 95, stars: 3, used_items: ["potion", "bomb"] })
+        log("track stage_end")
+      },
+      guide() {
+        KazoePlus.track("guide_step", { step: 5, step_name: "first_summon" })
+        log("track guide_step")
+      },
+      async flush() {
+        await KazoePlus.flush()
+        log("flush() 完成")
+      },
+      optIn() { KazoePlus.optInTracking(); log("optInTracking()") },
+      optOut() { KazoePlus.optOutTracking(); log("optOutTracking()：清空本地缓存，之后不再采集") },
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+framework module KazoePlus {
+    umbrella header "KazoePlus.h"
+    export *
+    module * { export * }
+
+    link "sqlite3"
+    link "z"
+    link framework "UIKit"
+    link framework "Security"
+    link framework "Network"
+    link framework "CoreTelephony"
+}
