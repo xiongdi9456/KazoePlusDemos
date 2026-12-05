@@ -1,6 +1,6 @@
 # KazoePlus iOS Demo
 
-原生 iOS 游戏接入 KazoePlus iOS SDK 的示例（Swift、UIKit）。接入说明见发布包里的 `docs/ios-sdk.md`。
+原生 iOS 游戏接入 KazoePlus iOS SDK 的示例（Swift、UIKit）。接入说明见 [docs/ios-sdk.md](../docs/ios-sdk.md)。
 
 ## 支持的平台
 

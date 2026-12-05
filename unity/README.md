@@ -1,6 +1,6 @@
 # KazoePlus Unity Demo
 
-Unity 游戏接入 KazoePlus Unity 插件的示例（工程 `KPUnityDemo/`）。接入说明见发布包里的 `docs/unity-sdk.md`，插件包里也带着（`Documentation~/unity-sdk.md`）。
+Unity 游戏接入 KazoePlus Unity 插件的示例（工程 `KPUnityDemo/`）。接入说明见 [docs/unity-sdk.md](../docs/unity-sdk.md)，插件包里也带着（`Documentation~/unity-sdk.md`）。
 
 ## 支持的平台
 

@@ -28,7 +28,19 @@ KazoePlus 客户端埋点 SDK 各平台的接入示例，给游戏团队接入�
 | Android | `android/app/src/main/java/com/kazoeplus/demo/DemoConfig.java` |
 | JS | `js/config.js` |
 
-怎么运行见各目录的 README。接入说明（各平台的 `*-sdk.md`）在我们给你的发布包 `kazoeplus-sdk-<版本>.zip` 的 `docs/` 下。
+怎么运行见各目录的 README。
+
+## 接入文档
+
+| 文档 | 给谁看 |
+|---|---|
+| [Unity SDK 接入说明](docs/unity-sdk.md) | Unity 游戏 |
+| [iOS SDK 接入说明](docs/ios-sdk.md) | 原生 iOS 游戏 |
+| [Android SDK 接入说明](docs/android-sdk.md) | 原生 Android 游戏 |
+| [JS SDK 接入说明](docs/js-sdk.md) | 网页游戏 |
+| [上报接口说明](docs/api.md) | 不用 SDK、自己发 HTTP 请求上报 |
+
+这些文档和发布包 `kazoeplus-sdk-<版本>.zip` 里 `docs/` 下的是同一份，对应 SDK 1.0.0。文档里说的"发布包里的某某文件"，在这个仓库里也能直接拿到（见上面第一张表的"SDK 文件"一列）。
 
 ## SDK 版本
 

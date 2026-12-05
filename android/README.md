@@ -1,6 +1,6 @@
 # KazoePlus Android Demo
 
-原生 Android 游戏接入 KazoePlus Android SDK 的示例（Java）。接入说明见发布包里的 `docs/android-sdk.md`。
+原生 Android 游戏接入 KazoePlus Android SDK 的示例（Java）。接入说明见 [docs/android-sdk.md](../docs/android-sdk.md)。
 
 ## 支持的平台
 

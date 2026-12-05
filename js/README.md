@@ -1,6 +1,6 @@
 # KazoePlus JS Demo
 
-网页游戏接入 KazoePlus JS SDK 的示例。接入说明见发布包里的 `docs/js-sdk.md`。
+网页游戏接入 KazoePlus JS SDK 的示例。接入说明见 [docs/js-sdk.md](../docs/js-sdk.md)。
 
 ## 支持的平台
 
