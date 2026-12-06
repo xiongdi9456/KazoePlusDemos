@@ -338,7 +338,7 @@ KazoePlus.Version   // "1.0.0"
 
 ## 7. 必须接入：归因渠道
 
-> **发 iOS、Android 包的游戏都必须接入这一章，不是可选的。** **PC 包（Windows、macOS、Linux）不接入**：PC 上没有归因 SDK，拿不到归因，按下面的「拿不到归因时」什么都不做。归因的代码只在 iOS、Android 上调用（用 `#if UNITY_IOS || UNITY_ANDROID` 包起来，或者只在归因 SDK 的回调里调用）。 拿到归因结果时，要把归因渠道写进公共属性 `media_source`（必填）、`campaign`，并记一条 `attribution` 事件；**自然量也要记**（`media_source` 写 `organic`）。
+> **发 iOS、Android 包的游戏都必须接入这一章，不是可选的。** **PC 包（Windows、macOS、Linux）不接入**：PC 上的归因 SDK（比如 AppsFlyer 的 Native PC）只负责上报，不像手机那样给客户端回调归因结果，所以客户端拿不到归因，按下面的「拿不到归因时」什么都不做。归因的代码只在 iOS、Android 上调用（用 `#if UNITY_IOS || UNITY_ANDROID` 包起来，或者只在归因 SDK 的回调里调用）。 拿到归因结果时，要把归因渠道写进公共属性 `media_source`（必填）、`campaign`，并记一条 `attribution` 事件；**自然量也要记**（`media_source` 写 `organic`）。
 >
 > 不接的话，后台按"归因渠道"（买量来源）看新增、留存、付费的报表全是空的，没法评估买量效果。上线前检查（§16）里有这一项。
 
@@ -380,7 +380,7 @@ void OnAttributionResult(AttributionResult result)   // 回调名、参数类型
 
 拿不到归因时：
 
-- **什么都不做**：不设 `media_source`、`campaign`，也不记 `attribution`。网页版、PC 版经常拿不到归因，就按这条处理。
+- **什么都不做**：不设 `media_source`、`campaign`，也不记 `attribution`。PC 版客户端一定拿不到归因（PC 上的归因 SDK 只上报、不给客户端返回结果），网页版没带来源参数时也拿不到，都按这条处理。
 - **不要传空字符串 `""`、`unknown`、`none` 这类占位值。** 后台取"归因渠道"时只跳过没带这个属性的事件，占位值会被当成一个真实的渠道记下来。默认的"归因渠道"维度取玩家第一次的值，占位值如果是这个玩家最早的一条，之后手机上真正拿到的渠道就取不到了。
 - 自然量是归因平台明确给出的结果，要写 `organic`，和"拿不到归因"是两回事。
 - 拿不到归因的玩家不影响其他分析：不按归因渠道分组或筛选的报表，结果和没接归因一样。按归因渠道分组时，他们照常计入总数，单独落在"(空)"这一组；按"渠道 = xxx"筛选时不会出现。
