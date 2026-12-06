@@ -27,7 +27,7 @@ Unity 游戏接入 KazoePlus Unity 插件的示例（工程 `KPUnityDemo/`）。
 
 | 位置 | 说明 |
 |---|---|
-| `KazoePlusDemo.cs` 的 `OnAttributionResult` | **归因渠道（必须接入，unity-sdk.md §7）**：在你们的归因回调里调一次 |
+| `KazoePlusDemo.cs` 的 `OnAttributionResult` | **归因渠道（iOS、Android 包必须接入，unity-sdk.md §7）**：在你们的归因回调里调一次。PC 包不接入，demo 里用 `#if UNITY_IOS \|\| UNITY_ANDROID` 包着；编辑器切到 iOS 或 Android 平台能看到按钮 |
 | `LocalPackages/com.kazoeplus.sdk-1.0.0.tgz` | 插件（发布包 `unity/` 下的同名文件） |
 | `Packages/manifest.json` | `"com.kazoeplus.sdk": "file:../LocalPackages/com.kazoeplus.sdk-1.0.0.tgz"` |
 | `Assets/KazoePlusDemo/KazoePlusBoot.cs` | 在第一个场景的 `Awake` 里初始化、设公共属性 |

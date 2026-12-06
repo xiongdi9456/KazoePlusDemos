@@ -135,7 +135,8 @@ public class MainActivity extends Activity {
     /** 归因渠道（必须接入，docs/android-sdk.md §7）。方法名、参数换成你们的归因 SDK 回调给的。 */
     private void onAttribution(String mediaSource, String campaign, boolean isFirstLaunch) {
         if (!isFirstLaunch) return;                                   // 只写第一次
-        if (mediaSource == null || mediaSource.isEmpty()) return;     // 拿不到归因就不设
+        if (mediaSource == null || mediaSource.isEmpty()) return;     // 拿不到归因：什么都不做
+        // 不要传 ""、"unknown" 这类占位值：后台会把它当成真实渠道记下来，而且取首次值，之后改不回来
         try {
             JSONObject props = new JSONObject()
                     .put("media_source", mediaSource.toLowerCase(Locale.ROOT));   // 转小写；自然量传 "organic"

@@ -30,7 +30,7 @@
 
 | 文件 | 说明 |
 |---|---|
-| `index.html` 的 `demo.onAttributionResult` | **归因渠道（必须接入，docs/js-sdk.md §7）**：在你们的归因回调里调一次 |
+| `index.html` 的 `recordAttribution` | 归因渠道（**可选**，投了广告时；docs/js-sdk.md 常见埋点场景）：第一次打开时读链接里的 `utm_source`、`utm_campaign`，没带就什么都不做 |
 | `kazoeplus.js` | SDK（发布包 `js/` 下的同名文件） |
 | `config.js` | 接入信息和调试开关 |
 | `index.html` | 示例：初始化、公共属性、登录/切换角色/登出、几类典型事件、授权、flush |

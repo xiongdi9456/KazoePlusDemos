@@ -28,10 +28,10 @@
   <button onclick="demo.guide()">新手引导第 5 步</button>
   <button onclick="demo.flush()">立即发送（flush）</button>
 
-  <h2>归因渠道（必须接入）</h2>
-  <!-- 必须接入（docs/js-sdk.md §7）：拿到归因结果（比如落地页链接参数）时调一次 onAttributionResult -->
-  <button onclick="demo.onAttributionResult({ mediaSource: 'Facebook Ads', campaign: 'Spring_Sale', isFirstLaunch: true })">模拟归因回调：买量（Facebook Ads）</button>
-  <button onclick="demo.onAttributionResult({ mediaSource: 'organic', isFirstLaunch: true })">模拟归因回调：自然量</button>
+  <h2>归因渠道（可选：投了广告时）</h2>
+  <p>网页游戏不要求接入。页面打开时如果链接里带 <code>utm_source</code>，第一次打开会记一条 <code>attribution</code>：
+    试试 <a href="?utm_source=Facebook&utm_campaign=Spring_Sale">带来源参数打开</a>（同一个浏览器只记第一次）。没带来源参数就什么都不做。</p>
+  <button onclick="demo.resetAttributionFlag()">清除"写过了"的标记（演示用）</button>
 
   <h2>授权</h2>
   <button onclick="demo.optIn()">玩家同意采集</button>
@@ -54,6 +54,21 @@
     KazoePlus.setSuperProperties({ channel })
     // 3. 做法 B：把 SDK 的设备 ID 发给游戏服务器（这里只打印出来，实际放进你们的登录请求里）
     console.log("设备 ID（发给游戏服务器，服务器上报时 #distinct_id 用它）：", KazoePlus.getDistinctId())
+
+    // 4. 归因渠道（可选，投了广告时；docs/js-sdk.md 常见埋点场景）：第一次打开时读链接里的来源参数
+    recordAttribution()
+    function recordAttribution() {
+      if (localStorage.getItem("my_game_attributed")) return            // 只写第一次
+      const q = new URLSearchParams(location.search)
+      const source = q.get("utm_source")
+      if (!source) return                                               // 没带来源参数：拿不到归因，什么都不做
+      const props = { media_source: source.toLowerCase() }
+      const campaign = q.get("utm_campaign")
+      if (campaign) props.campaign = campaign.toLowerCase()
+      KazoePlus.setSuperProperties(props)
+      KazoePlus.track("attribution", props)
+      localStorage.setItem("my_game_attributed", "1")
+    }
 
     const logEl = document.getElementById("log")
     const log = (s) => { logEl.textContent += new Date().toLocaleTimeString() + "  " + s + "\n"; logEl.scrollTop = 1e9 }
@@ -95,16 +110,7 @@
         await KazoePlus.flush()
         log("flush() 完成")
       },
-      // 归因渠道（必须接入，docs/js-sdk.md §7）。参数换成你们的归因方式给的。
-      onAttributionResult(result) {
-        if (!result.isFirstLaunch) return                        // 只写第一次
-        if (!result.mediaSource) return                          // 拿不到归因就不设
-        const props = { media_source: result.mediaSource.toLowerCase() }   // 转小写；自然量传 "organic"
-        if (result.campaign) props.campaign = result.campaign.toLowerCase()
-        KazoePlus.setSuperProperties(props)                      // 之后每条事件都带归因渠道
-        KazoePlus.track("attribution", props)                    // 记一条 attribution，自然量也记
-        log(`公共属性 ${JSON.stringify(props)}，track attribution`)
-      },
+      resetAttributionFlag() { localStorage.removeItem("my_game_attributed"); log("已清除归因标记") },
       optIn() { KazoePlus.optInTracking(); log("optInTracking()") },
       optOut() { KazoePlus.optOutTracking(); log("optOutTracking()：清空本地缓存，之后不再采集") },
     }

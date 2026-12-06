@@ -28,7 +28,11 @@ public class KazoePlusDemo : MonoBehaviour
         Append("Track role_logout，Logout()");
     }
 
-    /// <summary>归因渠道（必须接入，unity-sdk.md §7）。方法名、参数换成你们的归因 SDK 回调给的。</summary>
+#if UNITY_IOS || UNITY_ANDROID
+    /// <summary>
+    /// 归因渠道（iOS、Android 包必须接入，unity-sdk.md §7；PC 包不接入）。方法名、参数换成你们的归因 SDK 回调给的。
+    /// 拿不到归因时什么都不做：不设 media_source、不记 attribution，不要传 ""、"unknown" 这类占位值。
+    /// </summary>
     void OnAttributionResult(string mediaSource, string campaign, bool isFirstLaunch)
     {
         if (!isFirstLaunch) return;                          // 只写第一次
@@ -39,6 +43,7 @@ public class KazoePlusDemo : MonoBehaviour
         KazoePlus.Track("attribution", props);               // 记一条 attribution，自然量也记
         Append("公共属性 media_source=" + props["media_source"] + "，Track attribution");
     }
+#endif
 
     void Pay()
     {
@@ -105,12 +110,16 @@ public class KazoePlusDemo : MonoBehaviour
         if (GUILayout.Button("立即发送")) { KazoePlus.Flush(); Append("Flush()"); }
         GUILayout.EndHorizontal();
 
-        // 必须接入（unity-sdk.md §7）：在你们的归因 SDK（AppsFlyer、Adjust、Singular 等）回调里调一次 OnAttributionResult
-        GUILayout.Label("归因渠道（必须接入）");
+#if UNITY_IOS || UNITY_ANDROID
+        // iOS、Android 包必须接入（unity-sdk.md §7）：在你们的归因 SDK（AppsFlyer、Adjust、Singular 等）回调里调一次 OnAttributionResult
+        GUILayout.Label("归因渠道（iOS、Android 包必须接入）");
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("模拟归因回调：买量（Facebook Ads）")) OnAttributionResult("Facebook Ads", "Spring_Sale", true);
         if (GUILayout.Button("模拟归因回调：自然量")) OnAttributionResult("organic", null, true);
         GUILayout.EndHorizontal();
+#else
+        GUILayout.Label("归因渠道：PC 包不接入（只有 iOS、Android 包要接；编辑器里切到 iOS 或 Android 平台能看到示例）");
+#endif
 
         GUILayout.Label("授权");
         GUILayout.BeginHorizontal();

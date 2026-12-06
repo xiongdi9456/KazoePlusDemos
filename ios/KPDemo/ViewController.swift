@@ -119,7 +119,8 @@ class ViewController: UIViewController {
     /// 归因渠道（必须接入，docs/ios-sdk.md §7）。方法名、参数换成你们的归因 SDK 回调给的。
     private func onAttribution(mediaSource: String?, campaign: String?, isFirstLaunch: Bool) {
         guard isFirstLaunch else { return }                                   // 只写第一次
-        guard let source = mediaSource, !source.isEmpty else { return }       // 拿不到归因就不设
+        guard let source = mediaSource, !source.isEmpty else { return }       // 拿不到归因：什么都不做
+        // 不要传 ""、"unknown" 这类占位值：后台会把它当成真实渠道记下来，而且取首次值，之后改不回来
         var props: [String: Any] = ["media_source": source.lowercased()]      // 转小写；自然量传 "organic"
         if let campaign = campaign, !campaign.isEmpty { props["campaign"] = campaign.lowercased() }
         KazoePlus.setSuperProperties(props)                // 之后每条事件都带归因渠道
