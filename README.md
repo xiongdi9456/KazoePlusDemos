@@ -5,13 +5,14 @@ KazoePlus 客户端埋点 SDK 各平台的接入示例，给游戏团队接入�
 | 目录 | 给谁参考 | 支持的平台 | SDK 文件 |
 |---|---|---|---|
 | [`unity/`](unity/) | Unity 游戏 | Unity 2021.3 及以上；iOS 15+、Android 5.0+、Windows、macOS、Linux 独立包、编辑器（不支持 WebGL） | `unity/KPUnityDemo/LocalPackages/com.kazoeplus.sdk-1.0.0.tgz` |
-| [`ios/`](ios/) | 原生 iOS 游戏（Swift） | iOS 15 及以上，iPhone、iPad；真机 arm64、模拟器 arm64 / x86_64 | `ios/KazoePlus.xcframework` |
+| [`ios/`](ios/) | 原生 iOS 游戏：Objective-C（`.h` / `.m`）工程看 `KPDemoObjC`，Swift 工程看 `KPDemo` | iOS 15 及以上，iPhone、iPad；真机 arm64、模拟器 arm64 / x86_64 | `ios/KazoePlus.xcframework` |
 | [`android/`](android/) | 原生 Android 游戏（Java） | Android 5.0（API 21）及以上，全部 CPU 架构 | `android/app/libs/kazoeplus-1.0.0.aar` |
 | [`js/`](js/) | 网页游戏 | 近两年的 Chrome、Edge、Firefox、Safari（电脑和手机）；不支持小游戏等非浏览器环境 | `js/kazoeplus.js` |
 
 每个 demo 演示的内容一样，和接入文档一一对应：
 
 - 启动时初始化，紧跟着设公共属性（渠道），启动事件也会带上；
+- 设备 ID 和游戏服务器对齐的两种做法：配置里传入游戏自己的设备 ID（做法 A），或者读出 SDK 生成的设备 ID 发给游戏服务器（做法 B）；
 - 登录角色（设角色 ID 和区服公共属性）、切换角色、登出；
 - 充值、关卡、新手引导三类典型事件（含数组、日期类型的属性）；
 - 立即发送（flush）；
@@ -24,9 +25,17 @@ KazoePlus 客户端埋点 SDK 各平台的接入示例，给游戏团队接入�
 | demo | 配置文件 |
 |---|---|
 | Unity | `unity/KPUnityDemo/Assets/KazoePlusDemo/DemoConfig.cs` |
-| iOS | `ios/KPDemo/DemoConfig.swift` |
+| iOS（Objective-C） | `ios/KPDemoObjC/DemoConfig.h` |
+| iOS（Swift） | `ios/KPDemo/DemoConfig.swift` |
 | Android | `android/app/src/main/java/com/kazoeplus/demo/DemoConfig.java` |
 | JS | `js/config.js` |
+
+配置文件里还有一项**设备 ID**（默认不填）。客户端和游戏服务器上报的设备 ID（`#distinct_id`）必须是同一套，否则同一台设备会被当成两台：
+
+- 游戏自己有设备 ID、游戏服务器也用它时，填进去（做法 A）；
+- 游戏没有时不填，用 SDK 生成的，读出来发给游戏服务器（做法 B，demo 启动时会把它打印到日志里）。
+
+详见各接入文档 §5「设备 ID 要和游戏服务器用同一套」。
 
 怎么运行见各目录的 README。
 

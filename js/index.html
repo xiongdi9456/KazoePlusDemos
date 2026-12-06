@@ -47,6 +47,8 @@
     // 2. 紧跟在 init 后面设置公共属性：kp_pageview 也会带上
     const channel = new URLSearchParams(location.search).get("channel") || "official"
     KazoePlus.setSuperProperties({ channel })
+    // 3. 做法 B：把 SDK 的设备 ID 发给游戏服务器（这里只打印出来，实际放进你们的登录请求里）
+    console.log("设备 ID（发给游戏服务器，服务器上报时 #distinct_id 用它）：", KazoePlus.getDistinctId())
 
     const logEl = document.getElementById("log")
     const log = (s) => { logEl.textContent += new Date().toLocaleTimeString() + "  " + s + "\n"; logEl.scrollTop = 1e9 }

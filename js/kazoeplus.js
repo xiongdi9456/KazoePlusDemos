@@ -590,7 +590,10 @@ function createKazoePlus(env     )            {
           cfg.flushBulkSize = undefined
         }
         distinctId = load("distinct") || ""
-        if (!distinctId) {
+        if (typeof cfg.distinctId === "string" && cfg.distinctId) {
+          distinctId = cfg.distinctId
+          save("distinct", distinctId)
+        } else if (!distinctId) {
           distinctId = env.randomUUID()
           save("distinct", distinctId)
         }

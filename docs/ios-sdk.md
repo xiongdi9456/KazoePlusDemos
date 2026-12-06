@@ -1,6 +1,6 @@
 # KazoePlus iOS SDK 接入说明
 
-给原生 iOS 游戏用（Objective-C、Swift 都行）。SDK 用 Objective-C 写成，没有任何第三方依赖（只用系统自带的 SQLite、zlib），真机的静态库约 200 KB。
+给原生 iOS 游戏用，**Objective-C（`.h` / `.m`）工程和 Swift 工程都能直接用**，下面每段代码都同时给了两种写法。SDK 本身就是用 Objective-C 写成的，没有任何第三方依赖（只用系统自带的 SQLite、zlib），真机的静态库约 200 KB。
 
 用 Unity 的游戏不用看这份，看 [Unity SDK 接入说明](unity-sdk.md)：Unity 插件里已经带了这个 SDK。
 
@@ -50,6 +50,26 @@
 1. 按 §3 把 `KazoePlus.xcframework` 加进工程。
 2. 在 `AppDelegate` 里初始化，**先打开调试模式和日志**：
 
+   Objective-C（`AppDelegate.m`）：
+
+   ```objc
+   #import <KazoePlus/KazoePlus.h>
+
+   - (BOOL)application:(UIApplication *)application
+       didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
+       KPConfig *config = [[KPConfig alloc] initWithAppId:@"your_app_id"
+                                                clientKey:@"your_client_key"
+                                                serverUrl:@"https://collect.example.com"];
+       config.debug = YES;        // 联调用：每条立即发送、服务端当场校验，数据不入库
+       config.enableLog = YES;    // 打印 SDK 的日志
+       [KazoePlus initWithConfig:config];
+       [KazoePlus track:@"hello_kazoeplus" properties:@{@"from": @"quick_start"}];
+       return YES;
+   }
+   ```
+
+   Swift（`AppDelegate.swift`）：
+
    ```swift
    import KazoePlus
 
@@ -75,7 +95,7 @@
 
    没看到的话，看 [§15 排查](#15-排查数据没到)。
 
-4. 跑通后删掉 `hello_kazoeplus` 这一行，按 §6、§8 埋正式的事件。**上线前把 `debug` 改回 `false`**（调试模式的数据不入库）。
+4. 跑通后删掉 `hello_kazoeplus` 这一行，按 §6、§8 埋正式的事件。**上线前把 `debug` 改回 `NO` / `false`**（调试模式的数据不入库）。
 
 ## 3. 引入 SDK
 
@@ -94,6 +114,8 @@
 ```swift
 import KazoePlus                   // Swift（不需要桥接头文件）
 ```
+
+Objective-C 工程只要在用到的 `.m` 里 `#import` 就行，不用改 Build Settings。要在很多文件里用，可以放进工程的 `.pch` 预编译头。`.mm`（Objective-C++）文件里同样这么引用。
 
 **权限和隐私**：不需要申请任何权限，也不需要在 Info.plist 里加说明。SDK 不读 IDFA、IDFV，所以不需要 App Tracking Transparency 授权。SDK 带了隐私清单（`PrivacyInfo.xcprivacy`），声明了 SDK 收集的设备 ID 和埋点事件（用于分析、不用于追踪），以及用到 `NSUserDefaults` 的原因；提交 App Store 时会自动合并进你的 App 的隐私报告（Product → Archive 之后，在 Organizer 里右键归档 → Generate Privacy Report 可以看到）。
 
@@ -114,6 +136,7 @@ config.requireConsent = NO;         // 需要玩家同意之后才采集，见 �
 config.autoTrack = KPAutoTrackAll;  // 自动采集，见 §9
 config.flushInterval = 15;          // 每隔多少秒发送一次
 config.flushBulkSize = 30;          // 攒够多少条就发送
+config.distinctId = nil;            // 游戏自己的设备 ID；没有就不设，见 §5
 [KazoePlus initWithConfig:config];
 ```
 
@@ -127,6 +150,7 @@ config.requireConsent = false
 config.autoTrack = .all              // 或者 [.install, .start]
 config.flushInterval = 15
 config.flushBulkSize = 30
+config.distinctId = nil              // 游戏自己的设备 ID；没有就不设，见 §5
 KazoePlus.initialize(config: config)
 ```
 
@@ -143,6 +167,7 @@ KazoePlus.initialize(config: config)
 | `autoTrack` | `KPAutoTrackOptions` | `KPAutoTrackAll` | 自动采集哪些事件：`KPAutoTrackInstall`、`KPAutoTrackStart`、`KPAutoTrackEnd` 可以任意组合，`KPAutoTrackNone`（Swift 里是 `[]`）全关。见 §9 |
 | `flushInterval` | `NSTimeInterval`（秒） | `15` | 定时发送的间隔。不是正数时用默认值；小于 1 秒按 1 秒算 |
 | `flushBulkSize` | `NSInteger` | `30` | 缓存里攒够这么多条就立即发送。小于 1 时用默认值 |
+| `distinctId` | `NSString` | 不填 | 设备 ID。游戏自己有设备 ID、游戏服务器也用它时填上，从第一条事件起就用它，并保存下来；不填（`nil` 或空字符串）用 SDK 生成的。见 §5「设备 ID 要和游戏服务器用同一套」 |
 
 `#app_version` 不用配置，SDK 从 App 的 `CFBundleShortVersionString` 取。
 
@@ -164,7 +189,16 @@ KazoePlus.initialize(config: config)
 2. **公共属性**：用 `setSuperProperties` 设置，之后每条事件都自动带上，比如区服、渠道。会保存在手机上，下次启动还在。
 3. **事件属性**：`track` 时传的属性，只对这一条事件有效。
 
-**设备 ID（`#distinct_id`）**：标识一台设备。不用你管：SDK 第一次启动时生成一个随机 ID，存在 Keychain 里，**卸载重装后不变**；用备份恢复到另一台手机时会生成新的 ID（并报一次 `kp_app_install`），不会两台手机共用一个。也可以用 `setDistinctId` 换成你自己的 ID。每条事件都带。
+**设备 ID（`#distinct_id`）**：标识一台设备。默认由 SDK 第一次启动时生成一个随机 ID，存在 Keychain 里，**卸载重装后不变**；用备份恢复到另一台手机时会生成新的 ID（并报一次 `kp_app_install`），不会两台手机共用一个。游戏自己有设备 ID 时，在初始化配置里用 `distinctId` 传进来，SDK 就用它（并保存）。每条事件都带。
+
+**设备 ID 要和游戏服务器用同一套（重要）**：游戏服务器也会往 KazoePlus 上报事件，每条都带 `#distinct_id`。客户端和服务器报的设备 ID **必须是同一个值**，否则同一台设备在后台会被当成两台，按设备算的新增、留存、付费都对不上。下面两种做法选一种，**整个项目统一，不能混用**：
+
+| 做法 | 适合 | 客户端怎么做 | 游戏服务器怎么做 |
+|---|---|---|---|
+| **A. 都用游戏自己的设备 ID** | 游戏（或你们接的别的 SDK）已经生成了设备 ID，游戏服务器也在用它 | 初始化时把它填进配置项 `distinctId`，从第一条事件（包括启动事件）起就用它 | 照常用这个设备 ID |
+| **B. 都用 KazoePlus SDK 生成的** | 游戏自己没有设备 ID | 配置项 `distinctId` 不填；初始化之后用 `distinctId`（Swift 里是 `KazoePlus.distinctId()`） 读出来，发给游戏服务器（比如放在登录请求里） | 用客户端发来的这个 ID 填 `#distinct_id` |
+
+做法 A 的设备 ID 要在初始化之前拿到。只能在初始化之后才拿到时，拿到后马上调用 `setDistinctId`；在那之前的事件（包括启动事件）用的是 SDK 生成的 ID，和服务器对不上。所以尽量在初始化之前拿到。
 
 **角色 ID（`#account_id`）**：标识一个玩家角色。玩家登录（选好角色）后调用 `login` 设上，之后每条事件都带，**会保存下来**，下次启动自动带上，直到调用 `logout`。没登录时事件里没有这个字段。
 
@@ -200,6 +234,10 @@ KazoePlus.initialize(config: config)
 ```objc
 + (void)track:(NSString *)eventName properties:(nullable NSDictionary<NSString *, id> *)properties;
 + (void)track:(NSString *)eventName;
+
+// 调用
+[KazoePlus track:@"level_up" properties:@{@"level": @3, @"stage": @"1-4"}];
+[KazoePlus track:@"open_shop"];
 ```
 
 ```swift
@@ -218,6 +256,10 @@ KazoePlus.track("open_shop")
 ```objc
 + (void)login:(NSString *)accountId;
 + (void)logout;
+
+// 调用
+[KazoePlus login:@"R-1001"];
+[KazoePlus logout];
 ```
 
 ```swift
@@ -235,6 +277,10 @@ KazoePlus.logout()
 ```objc
 + (void)setDistinctId:(NSString *)distinctId;
 + (NSString *)distinctId;
+
+// 调用
+[KazoePlus setDistinctId:@"your-device-id"];
+NSString *deviceId = [KazoePlus distinctId];
 ```
 
 ```swift
@@ -242,10 +288,9 @@ KazoePlus.setDistinctId("your-device-id")
 let id = KazoePlus.distinctId()
 ```
 
-- 一般不用调用 `setDistinctId`：SDK 自己生成的随机 ID 就够用（存在 Keychain，卸载重装不变）。
-- 需要和别的系统对齐设备时才用，比如同时接了数数，想按设备对比，就把数数的设备 ID 传进来。参数不能为空，设置后会保存下来，之后每条事件都用它。
-- 要设的话**紧跟在 `init` 后面调用**，这样启动事件也用新的 ID。
-- `distinctId` 读当前的设备 ID。还没 `init` 时返回空字符串。
+- `distinctId`：读当前的设备 ID（配置项 `distinctId` 传进来的、`setDistinctId` 设的，或者 SDK 生成的）。用 §5 的做法 B 时，用它读出来发给游戏服务器。还没 `init` 时返回空字符串。
+- `setDistinctId`：初始化之后换设备 ID。游戏自己的设备 ID 在初始化之前就能拿到时，用配置项 `distinctId`，不用调用它；只有初始化之后才拿到时才用它，拿到后马上调用。参数不能为空，设置后会保存下来，之后每条事件都用它。
+- 设备 ID 一定要和游戏服务器用同一套，见 §5「设备 ID 要和游戏服务器用同一套」。
 
 ### setSuperProperties / unsetSuperProperty / clearSuperProperties：公共属性
 
@@ -253,6 +298,11 @@ let id = KazoePlus.distinctId()
 + (void)setSuperProperties:(NSDictionary<NSString *, id> *)properties;
 + (void)unsetSuperProperty:(NSString *)name;
 + (void)clearSuperProperties;
+
+// 调用
+[KazoePlus setSuperProperties:@{@"server_id": @12, @"channel": @"appstore"}];
+[KazoePlus unsetSuperProperty:@"server_id"];
+[KazoePlus clearSuperProperties];
 ```
 
 ```swift
@@ -271,6 +321,13 @@ KazoePlus.clearSuperProperties()
 
 ```objc
 + (void)flush;
+
+// 调用
+[KazoePlus flush];
+```
+
+```swift
+KazoePlus.flush()
 ```
 
 把缓存里的事件立即发出去。一般不用调用：SDK 会定时发、攒够条数发、退到后台时发。只在你明确知道接下来 App 可能被杀掉（比如玩家点了游戏内的"退出游戏"按钮）时调用一下。
@@ -279,6 +336,10 @@ KazoePlus.clearSuperProperties()
 
 ```objc
 + (void)enableTracking:(BOOL)enabled;
+
+// 调用
+[KazoePlus enableTracking:NO];    // 暂停
+[KazoePlus enableTracking:YES];   // 恢复
 ```
 
 ```swift
@@ -293,6 +354,15 @@ KazoePlus.enableTracking(true)    // 恢复
 ```objc
 + (void)optOutTracking;
 + (void)optInTracking;
+
+// 调用
+[KazoePlus optOutTracking];
+[KazoePlus optInTracking];
+```
+
+```swift
+KazoePlus.optOutTracking()
+KazoePlus.optInTracking()
 ```
 
 见 §11。
@@ -301,6 +371,13 @@ KazoePlus.enableTracking(true)    // 恢复
 
 ```objc
 + (NSString *)sdkVersion;   // 比如 @"1.0.0"
+
+// 调用
+NSString *version = [KazoePlus sdkVersion];
+```
+
+```swift
+let version = KazoePlus.sdkVersion()
 ```
 
 ## 7. 属性值的类型和限制
@@ -318,6 +395,11 @@ KazoePlus.enableTracking(true)    // 恢复
 | `NSDictionary` / `Dictionary`（键是字符串） | 对象，可以嵌套 | `@{@"id": @1001, @"count": @2}` |
 
 **不支持的值**：其他类型的对象（比如自定义类、`NSData`）、`NaN`、无穷大、循环引用、嵌套超过 32 层。属性里有这些值时，**这条事件整条丢弃**（打开日志时提示是哪个属性）。
+
+**Objective-C 要注意的两点**：
+
+- 数字、布尔要装箱：变量写成 `@(level)`、`@(price)`、`@(isFirst)`，字面量写成 `@3`、`@9.99`、`@YES`。`BOOL` 变量用 `@(flag)` 装箱后上报成布尔。
+- 字典字面量 `@{...}` 里任何一个值是 `nil` 都会**直接闪退**（这是 Objective-C 本身的行为，不是 SDK 的）。可能为空的值先判断，或者写成 `@{@"order_id": orderId ?: [NSNull null]}`（上报成 `null`），或者用 `NSMutableDictionary` 只在不为空时放进去。
 
 ### 名字的规则
 
@@ -337,6 +419,12 @@ KazoePlus.enableTracking(true)    // 恢复
 
 **启动时设置公共属性**：
 
+```objc
+[KazoePlus initWithConfig:config];
+// 紧跟在 init 后面：启动事件也会带上
+[KazoePlus setSuperProperties:@{@"channel": @"appstore"}];
+```
+
 ```swift
 KazoePlus.initialize(config: config)
 // 紧跟在 init 后面：启动事件也会带上
@@ -344,6 +432,14 @@ KazoePlus.setSuperProperties(["channel": "appstore"])
 ```
 
 **玩家登录、选服、选角色**：
+
+```objc
+- (void)onRoleSelectedWithServerId:(NSInteger)serverId roleId:(NSString *)roleId roleLevel:(NSInteger)roleLevel {
+    [KazoePlus login:roleId];                                      // 之后每条事件都带 #account_id
+    [KazoePlus setSuperProperties:@{@"server_id": @(serverId)}];   // 之后每条事件都带区服
+    [KazoePlus track:@"role_login" properties:@{@"role_level": @(roleLevel)}];
+}
+```
 
 ```swift
 func onRoleSelected(serverId: Int, roleId: String, roleLevel: Int) {
@@ -354,6 +450,18 @@ func onRoleSelected(serverId: Int, roleId: String, roleLevel: Int) {
 ```
 
 **切换角色、退出登录**：
+
+```objc
+- (void)onSwitchRole:(NSString *)newRoleId {
+    [KazoePlus login:newRoleId];          // 直接用新角色 ID 再 login
+}
+
+- (void)onLogout {
+    [KazoePlus track:@"role_logout"];     // 先记事件（这条还带着角色 ID）
+    [KazoePlus logout];
+    [KazoePlus unsetSuperProperty:@"server_id"];
+}
+```
 
 ```swift
 func onSwitchRole(newRoleId: String) {
@@ -369,6 +477,16 @@ func onLogout() {
 
 **充值**：
 
+```objc
+[KazoePlus track:@"pay_success" properties:@{
+    @"order_id": @"20261201-000123",
+    @"product_id": @"gem_pack_6",
+    @"amount": @6.0,
+    @"currency": @"CNY",
+    @"pay_channel": @"appstore",
+}];
+```
+
 ```swift
 KazoePlus.track("pay_success", properties: [
     "order_id": "20261201-000123",
@@ -380,6 +498,16 @@ KazoePlus.track("pay_success", properties: [
 ```
 
 **关卡**：
+
+```objc
+[KazoePlus track:@"stage_end" properties:@{
+    @"stage_id": @"1-4",
+    @"result": @"win",          // win / lose / quit
+    @"duration_sec": @95,
+    @"stars": @3,
+    @"used_items": @[@"potion", @"bomb"],
+}];
+```
 
 ```swift
 KazoePlus.track("stage_end", properties: [
@@ -393,16 +521,83 @@ KazoePlus.track("stage_end", properties: [
 
 **新手引导**：
 
+```objc
+[KazoePlus track:@"guide_step" properties:@{@"step": @5, @"step_name": @"first_summon"}];
+```
+
 ```swift
 KazoePlus.track("guide_step", properties: ["step": 5, "step_name": "first_summon"])
 ```
 
 **游戏内主动退出**：
 
+```objc
+[KazoePlus track:@"game_quit"];
+[KazoePlus flush];   // 尽量在 App 被杀掉前发出去
+```
+
 ```swift
 KazoePlus.track("game_quit")
 KazoePlus.flush()   // 尽量在 App 被杀掉前发出去
 ```
+
+**记录归因渠道**：
+
+为了在后台按"归因渠道"（买量来源）看新增、留存、付费，游戏要把归因结果写进公共属性。名字是固定的约定：
+
+| 名字 | 种类 | 说明 |
+|---|---|---|
+| `media_source` | 公共属性，字符串，必填 | 归因平台给的渠道原值，**写入前统一转成小写**，其余不改写。自然量写 `organic`；平台不给具体来源时写平台给的原值（同样转小写）；拿不到归因就不设 |
+| `campaign` | 公共属性，字符串，可选 | 广告系列原值，**写入前同样转成小写** |
+| `attribution` | 事件 | 拿到归因结果时记一条，带上面两个属性。**自然量也记**（`media_source = organic`） |
+
+什么时候写：
+
+- 只在拿到归因结果的那一次写，通常是安装后第一次启动。
+- 公共属性会保存，之后的事件都带上，下次启动不用再设。
+- 归因 SDK 每次启动都回调的，用它给的"是否首次启动"判断，只写第一次。
+- 自然量也要写（`media_source` 写 `organic`，并记 `attribution`）。拿不到归因结果时什么都不设。
+
+示例（回调里调一次）：
+
+```objc
+// 方法名、参数换成你的归因 SDK 回调给的
+- (void)onAttributionWithMediaSource:(NSString *)mediaSource
+                            campaign:(NSString *)campaign
+                       isFirstLaunch:(BOOL)isFirstLaunch {
+    if (!isFirstLaunch) return;                          // 只写第一次
+    if (mediaSource.length == 0) return;                 // 拿不到归因就不设
+    NSMutableDictionary *props = [NSMutableDictionary dictionary];
+    props[@"media_source"] = mediaSource.lowercaseString;   // 自然量传 @"organic"
+    if (campaign.length > 0) props[@"campaign"] = campaign.lowercaseString;
+    [KazoePlus setSuperProperties:props];
+    [KazoePlus track:@"attribution" properties:props];
+}
+```
+
+```swift
+func onAttributionResult(_ result: AttributionResult) {   // 回调名、参数类型换成你的归因 SDK 的
+    guard result.isFirstLaunch else { return }            // 只写第一次
+    guard let source = result.mediaSource, !source.isEmpty else { return }   // 拿不到归因就不设
+    var props: [String: Any] = ["media_source": source.lowercased()]   // 自然量传 "organic"
+    if let campaign = result.campaign { props["campaign"] = campaign.lowercased() }
+    KazoePlus.setSuperProperties(props)
+    KazoePlus.track("attribution", properties: props)
+}
+```
+
+`mediaSource`、`campaign`、`isFirstLaunch`（Swift 里是 `result.mediaSource` 等）是占位名，从你接的归因 SDK 里取（比如 AppsFlyer 的转化数据回调、Singular 的设备归因回调）。我们的文档不写各家归因 SDK 的具体代码。
+
+卸载重装：重装后第一次启动会再拿到归因结果，用同样的代码再写一次就行，游戏不用另外处理。
+
+在后台怎么看：
+
+- 每个游戏默认有一个用户维度"归因渠道"，在分组和筛选里选它。
+- 按角色看时，登录前的事件落在"(空)"（那时还没有角色 ID）；要看这些事件，用设备。
+- 按归因渠道看收入，用角色。
+- 角色登录后，客户端还没有退后台或重新启动之前，这个角色按角色看会落在"(空)"；新角色当天的付款也可能短暂落在"(空)"。
+
+`media_source`、`campaign`、`attribution` 是固定约定。改了属性名 `media_source`，默认的"归因渠道"维度按角色、按设备都取不到值；改了 `attribution` 的事件名，或者关掉自动采集的启动、退后台事件，按角色就对不上。
 
 ## 9. 自动采集的事件
 
@@ -453,6 +648,19 @@ SDK 不会替你弹授权框，要不要征求同意、怎么征求，是你们�
 - **`optOutTracking`**：玩家拒绝（或者在设置里撤回同意）时调用。会清空本地还没发出去的数据、删掉保存的角色 ID，之后什么都不采集、不上报，**下次启动也是**；设备 ID 保留，玩家以后改为同意（再调用 `optInTracking`）时还是同一台设备。
 
 典型流程：
+
+```objc
+KPConfig *config = [[KPConfig alloc] initWithAppId:@"..." clientKey:@"..." serverUrl:@"..."];
+config.requireConsent = needsConsent;   // 你们自己判断这个玩家要不要先征求同意
+[KazoePlus initWithConfig:config];
+
+// 你们自己的隐私弹窗
+[self showPrivacyDialogOnAgree:^{
+    [KazoePlus optInTracking];
+} onDecline:^{
+    [KazoePlus optOutTracking];
+}];
+```
 
 ```swift
 let config = KPConfig(appId: "...", clientKey: "...", serverUrl: "...")
@@ -523,6 +731,7 @@ showPrivacyDialog(onAgree: {
 - [ ] `debug` 是 `NO`。
 - [ ] `serverUrl`、`appId`、`clientKey` 是正式环境的值（不是测试项目的）。
 - [ ] `initWithConfig:` 在 `didFinishLaunchingWithOptions` 里调用，控制台里没有"还没有 init"的提示。
+- [ ] 设备 ID 和游戏服务器是同一套（§5）：用做法 A 的，初始化时填了游戏自己的设备 ID；用做法 B 的，把 SDK 的设备 ID 发给了游戏服务器。用调试模式核对一次，客户端和服务器报的 `#distinct_id` 是同一个值。
 - [ ] 玩家登录（选好角色）后调用了 `login`，登出时调用了 `logout`，切换角色时用新的角色 ID 调用了 `login`。
 - [ ] 区服、渠道这类信息设成了公共属性，切换时更新了。
 - [ ] 需要征求同意的地区打开了 `requireConsent`，并且在玩家同意时调用了 `optInTracking`、拒绝时调用了 `optOutTracking`。

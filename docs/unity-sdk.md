@@ -137,6 +137,7 @@ public class KazoePlusBoot : MonoBehaviour
             AutoTrack = KPAutoTrack.All,        // 自动采集，见 §9
             FlushIntervalMs = 15000,            // 每隔多少【毫秒】发送一次
             FlushBulkSize = 30,                 // 攒够多少条就发送
+            DistinctId = null,                  // 游戏自己的设备 ID；没有就不设，见 §5
         });
     }
 }
@@ -155,6 +156,7 @@ public class KazoePlusBoot : MonoBehaviour
 | `AutoTrack` | `KPAutoTrack` | `KPAutoTrack.All` | 自动采集哪些事件：`Install`、`Start`、`End` 可以用 `\|` 组合，`None` 全关。见 §9 |
 | `FlushIntervalMs` | `long`（**毫秒**） | `15000` | 定时发送的间隔，所有平台都是毫秒。不是正数时用默认值；小于 1 秒按 1 秒算 |
 | `FlushBulkSize` | `int` | `30` | 缓存里攒够这么多条就立即发送。小于 1 时用默认值 |
+| `DistinctId` | `string` | 不填 | 设备 ID。游戏自己有设备 ID、游戏服务器也用它时填上，从第一条事件起就用它，并保存下来；不填（`null` 或空字符串）用 SDK 生成的。见 §5「设备 ID 要和游戏服务器用同一套」 |
 
 `#app_version` 不用配置：iOS、Android 上原生 SDK 从 App 的版本号取，PC 和编辑器上取 Player Settings 里的 Version（`Application.version`），三处是同一个值。
 
@@ -179,7 +181,7 @@ public class KazoePlusBoot : MonoBehaviour
 2. **公共属性**：用 `SetSuperProperties` 设置，之后每条事件都自动带上，比如区服、渠道。会保存在设备上，下次启动还在。
 3. **事件属性**：`Track` 时传的属性，只对这一条事件有效。
 
-**设备 ID（`#distinct_id`）**：标识一台设备。不用你管：SDK 第一次启动时生成一个随机 ID 并保存。保存在哪、什么时候会变：
+**设备 ID（`#distinct_id`）**：标识一台设备。默认由 SDK 第一次启动时生成一个随机 ID 并保存。保存在哪、什么时候会变：
 
 | 平台 | 保存在 | 什么时候变 |
 |---|---|---|
@@ -188,7 +190,16 @@ public class KazoePlusBoot : MonoBehaviour
 | PC | `Application.persistentDataPath/KazoePlus/` 下 | 删掉这个目录后重新生成 |
 | 编辑器 | `Application.persistentDataPath/KazoePlus-Editor/` 下 | 同上；和本机的独立包不是同一个 ID |
 
-也可以用 `SetDistinctId` 换成你自己的 ID。每条事件都带。
+游戏自己有设备 ID 时，在初始化配置里用 `DistinctId` 传进来，SDK 就用它（并保存）。每条事件都带。
+
+**设备 ID 要和游戏服务器用同一套（重要）**：游戏服务器也会往 KazoePlus 上报事件，每条都带 `#distinct_id`。客户端和服务器报的设备 ID **必须是同一个值**，否则同一台设备在后台会被当成两台，按设备算的新增、留存、付费都对不上。下面两种做法选一种，**整个项目统一，不能混用**：
+
+| 做法 | 适合 | 客户端怎么做 | 游戏服务器怎么做 |
+|---|---|---|---|
+| **A. 都用游戏自己的设备 ID** | 游戏（或你们接的别的 SDK）已经生成了设备 ID，游戏服务器也在用它 | 初始化时把它填进配置项 `DistinctId`，从第一条事件（包括启动事件）起就用它 | 照常用这个设备 ID |
+| **B. 都用 KazoePlus SDK 生成的** | 游戏自己没有设备 ID | 配置项 `DistinctId` 不填；初始化之后用 `GetDistinctId` 读出来，发给游戏服务器（比如放在登录请求里） | 用客户端发来的这个 ID 填 `#distinct_id` |
+
+做法 A 的设备 ID 要在初始化之前拿到。只能在初始化之后才拿到时，拿到后马上调用 `SetDistinctId`；在那之前的事件（包括启动事件）用的是 SDK 生成的 ID，和服务器对不上。所以尽量在初始化之前拿到。
 
 **角色 ID（`#account_id`）**：标识一个玩家角色。玩家登录（选好角色）后调用 `Login` 设上，之后每条事件都带，**会保存下来**，下次启动自动带上，直到调用 `Logout`。没登录时事件里没有这个字段。
 
@@ -262,10 +273,9 @@ public static void SetDistinctId(string distinctId)
 public static string GetDistinctId()
 ```
 
-- 一般不用调用 `SetDistinctId`：SDK 自己生成的随机 ID 就够用。
-- 需要和别的系统对齐设备时才用，比如同时接了数数，想按设备对比，就把数数的设备 ID 传进来。参数不能为空，设置后会保存下来，之后每条事件都用它。
-- 要设的话**紧跟在 `Init` 后面调用**，这样启动事件也用新的 ID。
-- `GetDistinctId` 读当前的设备 ID。还没 `Init` 时返回空字符串。
+- `GetDistinctId`：读当前的设备 ID（配置项 `DistinctId` 传进来的、`SetDistinctId` 设的，或者 SDK 生成的）。用 §5 的做法 B 时，用它读出来发给游戏服务器。还没 `Init` 时返回空字符串。
+- `SetDistinctId`：初始化之后换设备 ID。游戏自己的设备 ID 在初始化之前就能拿到时，用配置项 `DistinctId`，不用调用它；只有初始化之后才拿到时才用它，拿到后马上调用。参数不能为空，设置后会保存下来，之后每条事件都用它。
+- 设备 ID 一定要和游戏服务器用同一套，见 §5「设备 ID 要和游戏服务器用同一套」。
 
 ### SetSuperProperties / UnsetSuperProperty / ClearSuperProperties：公共属性
 
@@ -431,6 +441,53 @@ PC 上 `Application.Quit()` 会触发 `OnApplicationQuit`，SDK 自己会记 `kp
 
 **在后台线程里上报**（比如网络回调里）：除了 `Init`，其他方法都可以直接在后台线程里调用，不用切回主线程。
 
+**记录归因渠道**：
+
+为了在后台按"归因渠道"（买量来源）看新增、留存、付费，游戏要把归因结果写进公共属性。名字是固定的约定：
+
+| 名字 | 种类 | 说明 |
+|---|---|---|
+| `media_source` | 公共属性，字符串，必填 | 归因平台给的渠道原值，**写入前统一转成小写**，其余不改写。自然量写 `organic`；平台不给具体来源时写平台给的原值（同样转小写）；拿不到归因就不设 |
+| `campaign` | 公共属性，字符串，可选 | 广告系列原值，**写入前同样转成小写** |
+| `attribution` | 事件 | 拿到归因结果时记一条，带上面两个属性。**自然量也记**（`media_source = organic`） |
+
+什么时候写：
+
+- 只在拿到归因结果的那一次写，通常是安装后第一次启动。
+- 公共属性会保存，之后的事件都带上，下次启动不用再设。
+- 归因 SDK 每次启动都回调的，用它给的"是否首次启动"判断，只写第一次。
+- 自然量也要写（`media_source` 写 `organic`，并记 `attribution`）。拿不到归因结果时什么都不设。
+
+示例（回调里调一次）：
+
+```csharp
+void OnAttributionResult(AttributionResult result)   // 回调名、参数类型换成你的归因 SDK 的
+{
+    if (!result.isFirstLaunch) return;                // 只写第一次
+    if (string.IsNullOrEmpty(result.mediaSource)) return;   // 拿不到归因就不设
+    var props = new Dictionary<string, object>
+    {
+        ["media_source"] = result.mediaSource.ToLowerInvariant(),   // 自然量传 "organic"
+    };
+    if (result.campaign != null) props["campaign"] = result.campaign.ToLowerInvariant();
+    KazoePlus.SetSuperProperties(props);
+    KazoePlus.Track("attribution", props);
+}
+```
+
+`result.mediaSource`、`result.campaign`、`result.isFirstLaunch` 是占位名，从你接的归因 SDK 里取（比如 AppsFlyer 的转化数据回调、Singular 的设备归因回调）。我们的文档不写各家归因 SDK 的具体代码。
+
+卸载重装：重装后第一次启动会再拿到归因结果，用同样的代码再写一次就行，游戏不用另外处理。
+
+在后台怎么看：
+
+- 每个游戏默认有一个用户维度"归因渠道"，在分组和筛选里选它。
+- 按角色看时，登录前的事件落在"(空)"（那时还没有角色 ID）；要看这些事件，用设备。
+- 按归因渠道看收入，用角色。
+- 角色登录后，客户端还没有退后台或重新启动之前，这个角色按角色看会落在"(空)"；新角色当天的付款也可能短暂落在"(空)"。
+
+`media_source`、`campaign`、`attribution` 是固定约定。改了属性名 `media_source`，默认的"归因渠道"维度按角色、按设备都取不到值；改了 `attribution` 的事件名，或者关掉自动采集的启动、退后台事件，按角色就对不上。
+
 ## 9. 自动采集的事件
 
 SDK 自动上报下面三个事件，不用你写代码。可以用配置项 `AutoTrack` 分别关掉。
@@ -569,6 +626,7 @@ privacyDialog.OnDecline += () => KazoePlus.OptOutTracking();
 - [ ] `Debug` 是 `false`（编辑器里联调用的配置别带进正式包）。
 - [ ] `serverUrl`（https）、`appId`、`clientKey` 是正式环境的值（不是测试项目的）。
 - [ ] `Init` 在第一个场景里、主线程上调用；Console 里没有"还没有 Init"的警告。
+- [ ] 设备 ID 和游戏服务器是同一套（§5）：用做法 A 的，初始化时填了游戏自己的设备 ID；用做法 B 的，把 SDK 的设备 ID 发给了游戏服务器。用调试模式核对一次，客户端和服务器报的 `#distinct_id` 是同一个值。
 - [ ] 玩家登录（选好角色）后调用了 `Login`，登出时调用了 `Logout`，切换角色时用新的角色 ID 调用了 `Login`。
 - [ ] 区服、渠道这类信息设成了公共属性，切换时更新了。
 - [ ] 需要征求同意的地区（或渠道）打开了 `RequireConsent`，并且在玩家同意时调用了 `OptInTracking()`、拒绝时调用了 `OptOutTracking()`。

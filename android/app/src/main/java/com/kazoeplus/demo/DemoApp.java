@@ -17,12 +17,16 @@ public class DemoApp extends Application {
         KazoePlus.init(this, new KPConfig(DemoConfig.APP_ID, DemoConfig.CLIENT_KEY, DemoConfig.SERVER_URL)
                 .setDebug(DemoConfig.DEBUG)          // 调试模式：每条立即发送、服务端当场校验，数据不入库
                 .setEnableLog(DemoConfig.ENABLE_LOG) // Logcat 里筛选标签 KazoePlus 看日志
-                .setRequireConsent(false));          // 需要先征求同意时改成 true，同意后调用 optInTracking()
+                .setRequireConsent(false)            // 需要先征求同意时改成 true，同意后调用 optInTracking()
+                .setDistinctId(DemoConfig.GAME_DEVICE_ID)); // 做法 A：游戏自己的设备 ID；null 时用 SDK 生成的（做法 B）
 
         // 2. 紧跟在 init 后面、第一次 track 之前设置公共属性：启动事件也会带上
         try {
             KazoePlus.setSuperProperties(new JSONObject().put("channel", "demo"));
         } catch (JSONException ignored) {
         }
+
+        // 3. 做法 B：把 SDK 的设备 ID 发给游戏服务器（这里只打印出来，实际放进你们的登录请求里）
+        android.util.Log.i("KPDemo", "设备 ID（发给游戏服务器，服务器上报时 #distinct_id 用它）：" + KazoePlus.getDistinctId());
     }
 }

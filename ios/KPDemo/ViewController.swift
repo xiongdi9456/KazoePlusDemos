@@ -71,6 +71,11 @@ class ViewController: UIViewController {
             self?.append("flush()")
         }
 
+        section("设备 ID")
+        button("读设备 ID（做法 B：发给游戏服务器）") { [weak self] in
+            self?.append("distinctId = \(KazoePlus.distinctId())")
+        }
+
         section("授权")
         button("玩家同意采集") { [weak self] in
             KazoePlus.optInTracking()

@@ -33,6 +33,9 @@ typedef NS_OPTIONS(NSUInteger, KPAutoTrackOptions) {
 @property (nonatomic) NSTimeInterval flushInterval;
 /// 攒够多少条就发送。默认 30；小于 1 时用默认值。
 @property (nonatomic) NSInteger flushBulkSize;
+/// 设备 ID（#distinct_id）。游戏自己有设备 ID、游戏服务器也按它上报时传进来，两边才对得上；
+/// 从第一条事件（包括启动事件）起就用它，并保存下来。不传（nil 或空字符串）时用 SDK 自己生成的。
+@property (nonatomic, copy, nullable) NSString *distinctId;
 
 - (instancetype)initWithAppId:(NSString *)appId
                     clientKey:(NSString *)clientKey
