@@ -18,7 +18,7 @@ public class KazoePlusBoot : MonoBehaviour
             EnableLog = DemoConfig.EnableLog,  // 编辑器和 PC 上在 Console 看日志，手机上在原生日志（Xcode 控制台 / Logcat）
             RequireConsent = false,            // 需要先征求同意时改成 true，同意后调用 OptInTracking()
             AutoTrack = KPAutoTrack.All,       // kp_app_install、kp_app_start、kp_app_end
-            DistinctId = DemoConfig.GameDeviceId, // 做法 A：游戏自己的设备 ID；null 时用 SDK 生成的（做法 B）
+            DistinctId = DemoConfig.GameDeviceId, // 做法 A：游戏自己内部的设备 ID；null 时用 SDK 生成的（做法 B）
         });
 
         // 2. 紧跟在 Init 后面、第一次 Track 之前设置公共属性：启动事件也会带上

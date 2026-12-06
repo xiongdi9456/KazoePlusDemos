@@ -18,7 +18,7 @@ public class DemoApp extends Application {
                 .setDebug(DemoConfig.DEBUG)          // 调试模式：每条立即发送、服务端当场校验，数据不入库
                 .setEnableLog(DemoConfig.ENABLE_LOG) // Logcat 里筛选标签 KazoePlus 看日志
                 .setRequireConsent(false)            // 需要先征求同意时改成 true，同意后调用 optInTracking()
-                .setDistinctId(DemoConfig.GAME_DEVICE_ID)); // 做法 A：游戏自己的设备 ID；null 时用 SDK 生成的（做法 B）
+                .setDistinctId(DemoConfig.GAME_DEVICE_ID)); // 做法 A：游戏自己内部的设备 ID；null 时用 SDK 生成的（做法 B）
 
         // 2. 紧跟在 init 后面、第一次 track 之前设置公共属性：启动事件也会带上
         try {
