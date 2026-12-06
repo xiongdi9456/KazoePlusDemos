@@ -137,7 +137,7 @@ public class KazoePlusBoot : MonoBehaviour
             AutoTrack = KPAutoTrack.All,        // 自动采集，见 §9
             FlushIntervalMs = 15000,            // 每隔多少【毫秒】发送一次
             FlushBulkSize = 30,                 // 攒够多少条就发送
-            DistinctId = null,                  // 游戏自己的设备 ID；没有就不设，见 §5
+            DistinctId = null,                  // 游戏自己内部的设备 ID；没有就不设，见 §5
         });
     }
 }
@@ -156,7 +156,7 @@ public class KazoePlusBoot : MonoBehaviour
 | `AutoTrack` | `KPAutoTrack` | `KPAutoTrack.All` | 自动采集哪些事件：`Install`、`Start`、`End` 可以用 `\|` 组合，`None` 全关。见 §9 |
 | `FlushIntervalMs` | `long`（**毫秒**） | `15000` | 定时发送的间隔，所有平台都是毫秒。不是正数时用默认值；小于 1 秒按 1 秒算 |
 | `FlushBulkSize` | `int` | `30` | 缓存里攒够这么多条就立即发送。小于 1 时用默认值 |
-| `DistinctId` | `string` | 不填 | 设备 ID。游戏自己有设备 ID、游戏服务器也用它时填上，从第一条事件起就用它，并保存下来；不填（`null` 或空字符串）用 SDK 生成的。见 §5「设备 ID 要和游戏服务器用同一套」 |
+| `DistinctId` | `string` | 不填 | 设备 ID。做法 A（游戏有自己内部的设备 ID）时填上，从第一条事件起就用它，并保存下来；不填（`null` 或空字符串）用 SDK 生成的。见 §5「设备 ID 要和游戏服务器用同一套」 |
 
 `#app_version` 不用配置：iOS、Android 上原生 SDK 从 App 的版本号取，PC 和编辑器上取 Player Settings 里的 Version（`Application.version`），三处是同一个值。
 
@@ -190,14 +190,19 @@ public class KazoePlusBoot : MonoBehaviour
 | PC | `Application.persistentDataPath/KazoePlus/` 下 | 删掉这个目录后重新生成 |
 | 编辑器 | `Application.persistentDataPath/KazoePlus-Editor/` 下 | 同上；和本机的独立包不是同一个 ID |
 
-游戏自己有设备 ID 时，在初始化配置里用 `DistinctId` 传进来，SDK 就用它（并保存）。每条事件都带。
+游戏有自己内部的设备 ID 时（做法 A），在初始化配置里用 `DistinctId` 传进来，SDK 就用它（并保存）。每条事件都带。
 
-**设备 ID 要和游戏服务器用同一套（重要）**：游戏服务器也会往 KazoePlus 上报事件，每条都带 `#distinct_id`。客户端和服务器报的设备 ID **必须是同一个值**，否则同一台设备在后台会被当成两台，按设备算的新增、留存、付费都对不上。下面两种做法选一种，**整个项目统一，不能混用**：
+**设备 ID 要和游戏服务器用同一套（重要）**：游戏服务器也会往 KazoePlus 上报事件，每条都带 `#distinct_id`。客户端和服务器报的设备 ID **必须是同一个值**，否则同一台设备在后台会被当成两台，按设备算的新增、留存、付费都对不上。两种做法选一种，**整个项目统一，不能混用**：
+
+- **做法 A**：都用游戏自己内部的设备 ID（游戏自己生成或者接入的其他 SDK 生成），客户端初始化时传入 KazoePlus SDK。
+- **做法 B**：都用 KazoePlus SDK 生成的，客户端读出来发给游戏服务器。
+
+具体怎么做：
 
 | 做法 | 适合 | 客户端怎么做 | 游戏服务器怎么做 |
 |---|---|---|---|
-| **A. 都用游戏自己的设备 ID** | 游戏（或你们接的别的 SDK）已经生成了设备 ID，游戏服务器也在用它 | 初始化时把它填进配置项 `DistinctId`，从第一条事件（包括启动事件）起就用它 | 照常用这个设备 ID |
-| **B. 都用 KazoePlus SDK 生成的** | 游戏自己没有设备 ID | 配置项 `DistinctId` 不填；初始化之后用 `GetDistinctId` 读出来，发给游戏服务器（比如放在登录请求里） | 用客户端发来的这个 ID 填 `#distinct_id` |
+| **做法 A** | 游戏有自己内部的设备 ID（游戏自己生成，或者接入的其他 SDK 生成），游戏服务器也在用它 | 初始化时把它填进配置项 `DistinctId`，从第一条事件（包括启动事件）起就用它 | 照常用这个设备 ID |
+| **做法 B** | 游戏自己没有设备 ID | 配置项 `DistinctId` 不填；初始化之后用 `GetDistinctId` 读出来，发给游戏服务器（比如放在登录请求里） | 用客户端发来的这个 ID 填 `#distinct_id` |
 
 做法 A 的设备 ID 要在初始化之前拿到。只能在初始化之后才拿到时，拿到后马上调用 `SetDistinctId`；在那之前的事件（包括启动事件）用的是 SDK 生成的 ID，和服务器对不上。所以尽量在初始化之前拿到。
 
@@ -274,7 +279,7 @@ public static string GetDistinctId()
 ```
 
 - `GetDistinctId`：读当前的设备 ID（配置项 `DistinctId` 传进来的、`SetDistinctId` 设的，或者 SDK 生成的）。用 §5 的做法 B 时，用它读出来发给游戏服务器。还没 `Init` 时返回空字符串。
-- `SetDistinctId`：初始化之后换设备 ID。游戏自己的设备 ID 在初始化之前就能拿到时，用配置项 `DistinctId`，不用调用它；只有初始化之后才拿到时才用它，拿到后马上调用。参数不能为空，设置后会保存下来，之后每条事件都用它。
+- `SetDistinctId`：初始化之后换设备 ID。游戏自己内部的设备 ID 在初始化之前就能拿到时，用配置项 `DistinctId`，不用调用它；只有初始化之后才拿到时才用它，拿到后马上调用。参数不能为空，设置后会保存下来，之后每条事件都用它。
 - 设备 ID 一定要和游戏服务器用同一套，见 §5「设备 ID 要和游戏服务器用同一套」。
 
 ### SetSuperProperties / UnsetSuperProperty / ClearSuperProperties：公共属性
@@ -626,7 +631,7 @@ privacyDialog.OnDecline += () => KazoePlus.OptOutTracking();
 - [ ] `Debug` 是 `false`（编辑器里联调用的配置别带进正式包）。
 - [ ] `serverUrl`（https）、`appId`、`clientKey` 是正式环境的值（不是测试项目的）。
 - [ ] `Init` 在第一个场景里、主线程上调用；Console 里没有"还没有 Init"的警告。
-- [ ] 设备 ID 和游戏服务器是同一套（§5）：用做法 A 的，初始化时填了游戏自己的设备 ID；用做法 B 的，把 SDK 的设备 ID 发给了游戏服务器。用调试模式核对一次，客户端和服务器报的 `#distinct_id` 是同一个值。
+- [ ] 设备 ID 和游戏服务器是同一套（§5）：用做法 A 的，初始化时传入了游戏自己内部的设备 ID；用做法 B 的，把 KazoePlus SDK 生成的设备 ID 读出来发给了游戏服务器。用调试模式核对一次，客户端和服务器报的 `#distinct_id` 是同一个值。
 - [ ] 玩家登录（选好角色）后调用了 `Login`，登出时调用了 `Logout`，切换角色时用新的角色 ID 调用了 `Login`。
 - [ ] 区服、渠道这类信息设成了公共属性，切换时更新了。
 - [ ] 需要征求同意的地区（或渠道）打开了 `RequireConsent`，并且在玩家同意时调用了 `OptInTracking()`、拒绝时调用了 `OptOutTracking()`。

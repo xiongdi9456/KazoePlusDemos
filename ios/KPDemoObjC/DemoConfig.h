@@ -6,6 +6,6 @@
 #define KP_DEMO_ENABLE_LOG  YES
 
 // 设备 ID 要和游戏服务器用同一套（见 docs/ios-sdk.md §5）：
-// - 做法 A：游戏自己有设备 ID（游戏服务器也用它）→ 在这里填上，初始化时传给 SDK。
-// - 做法 B：游戏没有 → 保持 nil，用 SDK 生成的，[KazoePlus distinctId] 读出来发给游戏服务器。
+// - 做法 A：都用游戏自己内部的设备 ID（游戏自己生成或者接入的其他 SDK 生成），客户端初始化时传入 KazoePlus SDK（填在这里）。
+// - 做法 B：都用 KazoePlus SDK 生成的，客户端读出来发给游戏服务器（[KazoePlus distinctId]），这里保持 nil。
 #define KP_DEMO_GAME_DEVICE_ID nil

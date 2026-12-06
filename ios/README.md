@@ -30,8 +30,8 @@
 
 客户端和游戏服务器上报的设备 ID（`#distinct_id`）必须是同一套（docs/ios-sdk.md §5）：
 
-- **做法 A**：游戏自己有设备 ID → 填进配置文件的设备 ID（`KP_DEMO_GAME_DEVICE_ID` / `gameDeviceId`），demo 初始化时通过 `config.distinctId` 传给 SDK。
-- **做法 B**：游戏没有 → 不填，用 SDK 生成的。demo 启动时把 `[KazoePlus distinctId]`（Swift：`KazoePlus.distinctId()`）打印到控制台，实际接入时放进你们发给游戏服务器的请求里。
+- **做法 A**：都用游戏自己内部的设备 ID（游戏自己生成或者接入的其他 SDK 生成），客户端初始化时传入 KazoePlus SDK：填进配置文件的设备 ID（`KP_DEMO_GAME_DEVICE_ID` / `gameDeviceId`），demo 初始化时通过 `config.distinctId` 传入。
+- **做法 B**：都用 KazoePlus SDK 生成的，客户端读出来发给游戏服务器：配置文件里不填。demo 启动时把 `[KazoePlus distinctId]`（Swift：`KazoePlus.distinctId()`）打印到控制台，实际接入时放进你们发给游戏服务器的请求里。
 
 ## 要看的地方
 

@@ -24,7 +24,7 @@
 
 `config.js` 里默认开着调试模式（数据不入库），正式接入时改成 `false`。
 
-**设备 ID**：客户端和游戏服务器上报的设备 ID（`#distinct_id`）必须是同一套。游戏自己有设备 ID（或访客 ID）、游戏服务器也用它时，填进 `config.js` 的 `distinctId`（做法 A）；没有就不填，用 SDK 生成的，demo 打开时把它打印到浏览器控制台，实际接入时发给游戏服务器（做法 B）。详见 [docs/js-sdk.md](../docs/js-sdk.md) §5「设备 ID 要和游戏服务器用同一套」。
+**设备 ID**：客户端和游戏服务器上报的设备 ID（`#distinct_id`）必须是同一套。两种做法选一种：**做法 A**：都用游戏自己内部的设备 ID（游戏自己生成或者接入的其他 SDK 生成），客户端初始化时传入 KazoePlus SDK，填进 `config.js` 的 `distinctId`；**做法 B**：都用 KazoePlus SDK 生成的，客户端读出来发给游戏服务器（`KazoePlus.getDistinctId()`），这里不填，demo 启动时会把它打印出来。详见 [docs/js-sdk.md](../docs/js-sdk.md) §5「设备 ID 要和游戏服务器用同一套」。
 
 ## 文件
 

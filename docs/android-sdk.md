@@ -135,7 +135,7 @@ KPConfig config = new KPConfig("your_app_id", "your_client_key",
         .setAutoTrackEnd(true)
         .setFlushInterval(15000)         // 每隔多少【毫秒】发送一次
         .setFlushBulkSize(30)            // 攒够多少条就发送
-        .setDistinctId(null);            // 游戏自己的设备 ID；没有就不设，见 §5
+        .setDistinctId(null);            // 游戏自己内部的设备 ID；没有就不设，见 §5
 KazoePlus.init(this, config);
 ```
 
@@ -161,7 +161,7 @@ KazoePlus.init(this, KPConfig("your_app_id", "your_client_key", "https://collect
 | `setAutoTrackInstall` / `setAutoTrackStart` / `setAutoTrackEnd` | `boolean` | 都是 `true` | 分别开关三个自动采集的事件。见 §9 |
 | `setFlushInterval` | `long`（**毫秒**） | `15000` | 定时发送的间隔。不是正数时用默认值；小于 1 秒按 1 秒算 |
 | `setFlushBulkSize` | `int` | `30` | 缓存里攒够这么多条就立即发送。小于 1 时用默认值 |
-| `setDistinctId` | `String` | 不填 | 设备 ID。游戏自己有设备 ID、游戏服务器也用它时填上，从第一条事件起就用它，并保存下来；不填（`null` 或空字符串）用 SDK 生成的。见 §5「设备 ID 要和游戏服务器用同一套」 |
+| `setDistinctId` | `String` | 不填 | 设备 ID。做法 A（游戏有自己内部的设备 ID）时填上，从第一条事件起就用它，并保存下来；不填（`null` 或空字符串）用 SDK 生成的。见 §5「设备 ID 要和游戏服务器用同一套」 |
 
 `#app_version` 不用配置，SDK 从 App 的 `versionName` 取。
 
@@ -189,14 +189,19 @@ KazoePlus.init(this, KPConfig("your_app_id", "your_client_key", "https://collect
 2. **公共属性**：用 `setSuperProperties` 设置，之后每条事件都自动带上，比如区服、渠道。会保存在手机上，下次启动还在。
 3. **事件属性**：`track` 时传的属性，只对这一条事件有效。
 
-**设备 ID（`#distinct_id`）**：标识一台设备。默认由 SDK 第一次启动时生成一个随机 ID，保存在 App 的私有存储里；**卸载、清除应用数据后会重新生成**（并再报一次 `kp_app_install`）。SDK 不读 Android ID、广告 ID、IMEI。游戏自己有设备 ID 时，在初始化配置里用 `setDistinctId` 传进来，SDK 就用它（并保存）。每条事件都带。
+**设备 ID（`#distinct_id`）**：标识一台设备。默认由 SDK 第一次启动时生成一个随机 ID，保存在 App 的私有存储里；**卸载、清除应用数据后会重新生成**（并再报一次 `kp_app_install`）。SDK 不读 Android ID、广告 ID、IMEI。游戏有自己内部的设备 ID 时（做法 A），在初始化配置里用 `setDistinctId` 传进来，SDK 就用它（并保存）。每条事件都带。
 
-**设备 ID 要和游戏服务器用同一套（重要）**：游戏服务器也会往 KazoePlus 上报事件，每条都带 `#distinct_id`。客户端和服务器报的设备 ID **必须是同一个值**，否则同一台设备在后台会被当成两台，按设备算的新增、留存、付费都对不上。下面两种做法选一种，**整个项目统一，不能混用**：
+**设备 ID 要和游戏服务器用同一套（重要）**：游戏服务器也会往 KazoePlus 上报事件，每条都带 `#distinct_id`。客户端和服务器报的设备 ID **必须是同一个值**，否则同一台设备在后台会被当成两台，按设备算的新增、留存、付费都对不上。两种做法选一种，**整个项目统一，不能混用**：
+
+- **做法 A**：都用游戏自己内部的设备 ID（游戏自己生成或者接入的其他 SDK 生成），客户端初始化时传入 KazoePlus SDK。
+- **做法 B**：都用 KazoePlus SDK 生成的，客户端读出来发给游戏服务器。
+
+具体怎么做：
 
 | 做法 | 适合 | 客户端怎么做 | 游戏服务器怎么做 |
 |---|---|---|---|
-| **A. 都用游戏自己的设备 ID** | 游戏（或你们接的别的 SDK）已经生成了设备 ID，游戏服务器也在用它 | 初始化时把它填进配置项 `setDistinctId`，从第一条事件（包括启动事件）起就用它 | 照常用这个设备 ID |
-| **B. 都用 KazoePlus SDK 生成的** | 游戏自己没有设备 ID | 配置项 `setDistinctId` 不填；初始化之后用 `getDistinctId` 读出来，发给游戏服务器（比如放在登录请求里） | 用客户端发来的这个 ID 填 `#distinct_id` |
+| **做法 A** | 游戏有自己内部的设备 ID（游戏自己生成，或者接入的其他 SDK 生成），游戏服务器也在用它 | 初始化时把它填进配置项 `setDistinctId`，从第一条事件（包括启动事件）起就用它 | 照常用这个设备 ID |
+| **做法 B** | 游戏自己没有设备 ID | 配置项 `setDistinctId` 不填；初始化之后用 `getDistinctId` 读出来，发给游戏服务器（比如放在登录请求里） | 用客户端发来的这个 ID 填 `#distinct_id` |
 
 做法 A 的设备 ID 要在初始化之前拿到。只能在初始化之后才拿到时，拿到后马上调用 `setDistinctId`；在那之前的事件（包括启动事件）用的是 SDK 生成的 ID，和服务器对不上。所以尽量在初始化之前拿到。
 
@@ -276,7 +281,7 @@ public static String getDistinctId()
 ```
 
 - `getDistinctId`：读当前的设备 ID（配置里 `setDistinctId` 传进来的、`KazoePlus.setDistinctId` 设的，或者 SDK 生成的）。用 §5 的做法 B 时，用它读出来发给游戏服务器。`init` 之后马上调用也能拿到真实的 ID。还没 `init` 时返回空字符串。
-- `KazoePlus.setDistinctId`：初始化之后换设备 ID。游戏自己的设备 ID 在初始化之前就能拿到时，用配置的 `KPConfig.setDistinctId`，不用调用它；只有初始化之后才拿到时才用它，拿到后马上调用。参数不能为空，设置后会保存下来，之后每条事件都用它。
+- `KazoePlus.setDistinctId`：初始化之后换设备 ID。游戏自己内部的设备 ID 在初始化之前就能拿到时，用配置的 `KPConfig.setDistinctId`，不用调用它；只有初始化之后才拿到时才用它，拿到后马上调用。参数不能为空，设置后会保存下来，之后每条事件都用它。
 - 设备 ID 一定要和游戏服务器用同一套，见 §5「设备 ID 要和游戏服务器用同一套」。
 
 ### setSuperProperties / unsetSuperProperty / clearSuperProperties：公共属性
@@ -598,7 +603,7 @@ privacyDialog.setOnDecline(() -> KazoePlus.optOutTracking());
 - [ ] `setDebug` 是 `false`。
 - [ ] `serverUrl`（https）、`appId`、`clientKey` 是正式环境的值（不是测试项目的）。
 - [ ] `init` 在 `Application.onCreate` 里调用，`AndroidManifest.xml` 里注册了这个 `Application`；Logcat 里没有"还没有 init"的警告。
-- [ ] 设备 ID 和游戏服务器是同一套（§5）：用做法 A 的，初始化时填了游戏自己的设备 ID；用做法 B 的，把 SDK 的设备 ID 发给了游戏服务器。用调试模式核对一次，客户端和服务器报的 `#distinct_id` 是同一个值。
+- [ ] 设备 ID 和游戏服务器是同一套（§5）：用做法 A 的，初始化时传入了游戏自己内部的设备 ID；用做法 B 的，把 KazoePlus SDK 生成的设备 ID 读出来发给了游戏服务器。用调试模式核对一次，客户端和服务器报的 `#distinct_id` 是同一个值。
 - [ ] 玩家登录（选好角色）后调用了 `login`，登出时调用了 `logout`，切换角色时用新的角色 ID 调用了 `login`。
 - [ ] 区服、渠道这类信息设成了公共属性，切换时更新了。
 - [ ] 需要征求同意的地区（或渠道）打开了 `requireConsent`，并且在玩家同意时调用了 `optInTracking()`、拒绝时调用了 `optOutTracking()`。
