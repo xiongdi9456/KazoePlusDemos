@@ -26,6 +26,7 @@
 
 | 文件 | 说明 |
 |---|---|
+| `MainActivity.java` 的 `onAttribution` | **归因渠道（必须接入，docs/android-sdk.md §7）**：在你们的归因回调里调一次 |
 | `app/libs/kazoeplus-1.0.0.aar` | SDK（发布包 `android/` 下的同名文件） |
 | `app/build.gradle` | `implementation files("libs/kazoeplus-1.0.0.aar")`；release 开着 R8，不用给 SDK 加规则 |
 | `DemoApp.java` | 在 `Application.onCreate` 里初始化、设公共属性 |

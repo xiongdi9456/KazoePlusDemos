@@ -71,6 +71,15 @@ class ViewController: UIViewController {
             self?.append("flush()")
         }
 
+        // 必须接入（docs/ios-sdk.md §7）：在你们的归因 SDK（AppsFlyer、Adjust、Singular 等）回调里调一次 onAttribution
+        section("归因渠道（必须接入）")
+        button("模拟归因回调：买量（Facebook Ads）") { [weak self] in
+            self?.onAttribution(mediaSource: "Facebook Ads", campaign: "Spring_Sale", isFirstLaunch: true)
+        }
+        button("模拟归因回调：自然量") { [weak self] in
+            self?.onAttribution(mediaSource: "organic", campaign: nil, isFirstLaunch: true)
+        }
+
         section("设备 ID")
         button("读设备 ID（做法 B：发给游戏服务器）") { [weak self] in
             self?.append("distinctId = \(KazoePlus.distinctId())")
@@ -105,6 +114,17 @@ class ViewController: UIViewController {
         KazoePlus.logout()
         KazoePlus.unsetSuperProperty("server_id")
         append("track role_logout，logout()")
+    }
+
+    /// 归因渠道（必须接入，docs/ios-sdk.md §7）。方法名、参数换成你们的归因 SDK 回调给的。
+    private func onAttribution(mediaSource: String?, campaign: String?, isFirstLaunch: Bool) {
+        guard isFirstLaunch else { return }                                   // 只写第一次
+        guard let source = mediaSource, !source.isEmpty else { return }       // 拿不到归因就不设
+        var props: [String: Any] = ["media_source": source.lowercased()]      // 转小写；自然量传 "organic"
+        if let campaign = campaign, !campaign.isEmpty { props["campaign"] = campaign.lowercased() }
+        KazoePlus.setSuperProperties(props)                // 之后每条事件都带归因渠道
+        KazoePlus.track("attribution", properties: props)  // 记一条 attribution，自然量也记
+        append("公共属性 \(props)，track attribution")
     }
 
     private func refreshInfo() {

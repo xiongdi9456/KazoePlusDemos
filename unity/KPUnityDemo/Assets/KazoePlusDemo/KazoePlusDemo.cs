@@ -28,6 +28,18 @@ public class KazoePlusDemo : MonoBehaviour
         Append("Track role_logout，Logout()");
     }
 
+    /// <summary>归因渠道（必须接入，unity-sdk.md §7）。方法名、参数换成你们的归因 SDK 回调给的。</summary>
+    void OnAttributionResult(string mediaSource, string campaign, bool isFirstLaunch)
+    {
+        if (!isFirstLaunch) return;                          // 只写第一次
+        if (string.IsNullOrEmpty(mediaSource)) return;       // 拿不到归因就不设
+        var props = new Dictionary<string, object> { ["media_source"] = mediaSource.ToLowerInvariant() }; // 转小写；自然量传 "organic"
+        if (!string.IsNullOrEmpty(campaign)) props["campaign"] = campaign.ToLowerInvariant();
+        KazoePlus.SetSuperProperties(props);                 // 之后每条事件都带归因渠道
+        KazoePlus.Track("attribution", props);               // 记一条 attribution，自然量也记
+        Append("公共属性 media_source=" + props["media_source"] + "，Track attribution");
+    }
+
     void Pay()
     {
         KazoePlus.Track("pay_success", new Dictionary<string, object>
@@ -91,6 +103,13 @@ public class KazoePlusDemo : MonoBehaviour
         if (GUILayout.Button("关卡结束")) Stage();
         if (GUILayout.Button("新手引导第 5 步")) Guide();
         if (GUILayout.Button("立即发送")) { KazoePlus.Flush(); Append("Flush()"); }
+        GUILayout.EndHorizontal();
+
+        // 必须接入（unity-sdk.md §7）：在你们的归因 SDK（AppsFlyer、Adjust、Singular 等）回调里调一次 OnAttributionResult
+        GUILayout.Label("归因渠道（必须接入）");
+        GUILayout.BeginHorizontal();
+        if (GUILayout.Button("模拟归因回调：买量（Facebook Ads）")) OnAttributionResult("Facebook Ads", "Spring_Sale", true);
+        if (GUILayout.Button("模拟归因回调：自然量")) OnAttributionResult("organic", null, true);
         GUILayout.EndHorizontal();
 
         GUILayout.Label("授权");

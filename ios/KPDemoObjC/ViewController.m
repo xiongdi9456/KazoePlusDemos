@@ -82,6 +82,15 @@
         [weakSelf append:@"flush"];
     }];
 
+    // 必须接入（docs/ios-sdk.md §7）：在你们的归因 SDK（AppsFlyer、Adjust、Singular 等）回调里调一次 onAttribution...
+    [self section:@"归因渠道（必须接入）"];
+    [self button:@"模拟归因回调：买量（Facebook Ads）" action:^{
+        [weakSelf onAttributionWithMediaSource:@"Facebook Ads" campaign:@"Spring_Sale" isFirstLaunch:YES];
+    }];
+    [self button:@"模拟归因回调：自然量" action:^{
+        [weakSelf onAttributionWithMediaSource:@"organic" campaign:nil isFirstLaunch:YES];
+    }];
+
     [self section:@"设备 ID"];
     [self button:@"读设备 ID（做法 B：发给游戏服务器）" action:^{
         [weakSelf append:[NSString stringWithFormat:@"distinctId = %@", [KazoePlus distinctId]]];
@@ -117,6 +126,20 @@
     [KazoePlus logout];
     [KazoePlus unsetSuperProperty:@"server_id"];
     [self append:@"track role_logout，logout"];
+}
+
+// 归因渠道（必须接入，docs/ios-sdk.md §7）。方法名、参数换成你们的归因 SDK 回调给的。
+- (void)onAttributionWithMediaSource:(NSString *)mediaSource
+                            campaign:(NSString *)campaign
+                       isFirstLaunch:(BOOL)isFirstLaunch {
+    if (!isFirstLaunch) return;              // 只写第一次
+    if (mediaSource.length == 0) return;     // 拿不到归因就不设
+    NSMutableDictionary *props = [NSMutableDictionary dictionary];
+    props[@"media_source"] = mediaSource.lowercaseString;   // 转小写；自然量传 @"organic"
+    if (campaign.length > 0) props[@"campaign"] = campaign.lowercaseString;
+    [KazoePlus setSuperProperties:props];                   // 之后每条事件都带归因渠道
+    [KazoePlus track:@"attribution" properties:props];      // 记一条 attribution，自然量也记
+    [self append:[NSString stringWithFormat:@"公共属性 %@，track attribution", props]];
 }
 
 - (void)refreshInfo {

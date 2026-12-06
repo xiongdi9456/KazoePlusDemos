@@ -9,11 +9,14 @@ KazoePlus 客户端埋点 SDK 各平台的接入示例，给游戏团队接入�
 | [`android/`](android/) | 原生 Android 游戏（Java） | Android 5.0（API 21）及以上，全部 CPU 架构 | `android/app/libs/kazoeplus-1.0.0.aar` |
 | [`js/`](js/) | 网页游戏 | 近两年的 Chrome、Edge、Firefox、Safari（电脑和手机）；不支持小游戏等非浏览器环境 | `js/kazoeplus.js` |
 
+> **⚠️ 归因渠道必须接入。** 每个游戏都要在拿到归因结果时记 `attribution` 事件、设 `media_source` / `campaign` 公共属性，自然量也要记；不接的话后台按归因渠道看新增、留存、付费的报表全是空的。见各接入文档第 7 章「必须接入：归因渠道」，demo 里有完整写法。
+
 每个 demo 演示的内容一样，和接入文档一一对应：
 
 - 启动时初始化，紧跟着设公共属性（渠道），启动事件也会带上；
 - 设备 ID 和游戏服务器对齐的两种做法（做法 A：传入游戏自己内部的设备 ID；做法 B：读出 KazoePlus SDK 生成的设备 ID 发给游戏服务器）；
 - 登录角色（设角色 ID 和区服公共属性）、切换角色、登出；
+- **归因渠道（必须接入）**：拿到归因结果时把 `media_source`、`campaign` 设成公共属性，并记一条 `attribution` 事件，自然量也记（demo 里用两个按钮模拟归因 SDK 的回调）；
 - 充值、关卡、新手引导三类典型事件（含数组、日期类型的属性）；
 - 立即发送（flush）；
 - 玩家同意 / 拒绝采集。

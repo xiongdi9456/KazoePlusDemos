@@ -55,6 +55,11 @@ public class MainActivity extends Activity {
             }
         });
 
+        // 必须接入（docs/android-sdk.md §7）：在你们的归因 SDK（AppsFlyer、Adjust、Singular 等）回调里调一次 onAttribution
+        section("归因渠道（必须接入）");
+        button("模拟归因回调：买量（Facebook Ads）", new Runnable() { public void run() { onAttribution("Facebook Ads", "Spring_Sale", true); } });
+        button("模拟归因回调：自然量", new Runnable() { public void run() { onAttribution("organic", null, true); } });
+
         section("授权");
         button("玩家同意采集", new Runnable() {
             public void run() {
@@ -123,6 +128,21 @@ public class MainActivity extends Activity {
         try {
             KazoePlus.track("guide_step", new JSONObject().put("step", 5).put("step_name", "first_summon"));
             append("track guide_step");
+        } catch (JSONException ignored) {
+        }
+    }
+
+    /** 归因渠道（必须接入，docs/android-sdk.md §7）。方法名、参数换成你们的归因 SDK 回调给的。 */
+    private void onAttribution(String mediaSource, String campaign, boolean isFirstLaunch) {
+        if (!isFirstLaunch) return;                                   // 只写第一次
+        if (mediaSource == null || mediaSource.isEmpty()) return;     // 拿不到归因就不设
+        try {
+            JSONObject props = new JSONObject()
+                    .put("media_source", mediaSource.toLowerCase(Locale.ROOT));   // 转小写；自然量传 "organic"
+            if (campaign != null && !campaign.isEmpty()) props.put("campaign", campaign.toLowerCase(Locale.ROOT));
+            KazoePlus.setSuperProperties(props);            // 之后每条事件都带归因渠道
+            KazoePlus.track("attribution", props);          // 记一条 attribution，自然量也记
+            append("公共属性 " + props + "，track attribution");
         } catch (JSONException ignored) {
         }
     }

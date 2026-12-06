@@ -4,6 +4,8 @@
 
 用 Unity 的游戏不用看这份，看 [Unity SDK 接入说明](unity-sdk.md)：Unity 插件里已经带了这个 SDK。
 
+> **⚠️ 必须接入：归因渠道（[§7](#7-必须接入归因渠道)）。** 除了初始化和 `login`，每个游戏都必须在拿到归因结果时记一条 `attribution` 事件，并把 `media_source`、`campaign` 设成公共属性；自然量也要记。不接的话，后台按归因渠道看新增、留存、付费的报表全是空的。
+
 **目录**
 
 1. [接入前准备](#1-接入前准备)
@@ -12,16 +14,17 @@
 4. [初始化](#4-初始化)
 5. [基本概念](#5-基本概念)
 6. [接口说明](#6-接口说明)
-7. [属性值的类型和限制](#7-属性值的类型和限制)
-8. [常见埋点场景](#8-常见埋点场景)
-9. [自动采集的事件](#9-自动采集的事件)
-10. [预置属性](#10-预置属性)
-11. [授权（欧盟玩家等）](#11-授权欧盟玩家等)
-12. [调试和联调](#12-调试和联调)
-13. [SDK 替你处理的事](#13-sdk-替你处理的事)
-14. [上线前检查](#14-上线前检查)
-15. [排查：数据没到](#15-排查数据没到)
-16. [常见问题](#16-常见问题)
+7. [**必须接入：归因渠道**](#7-必须接入归因渠道)
+8. [属性值的类型和限制](#8-属性值的类型和限制)
+9. [常见埋点场景](#9-常见埋点场景)
+10. [自动采集的事件](#10-自动采集的事件)
+11. [预置属性](#11-预置属性)
+12. [授权（欧盟玩家等）](#12-授权欧盟玩家等)
+13. [调试和联调](#13-调试和联调)
+14. [SDK 替你处理的事](#14-sdk-替你处理的事)
+15. [上线前检查](#15-上线前检查)
+16. [排查：数据没到](#16-排查数据没到)
+17. [常见问题](#17-常见问题)
 
 ## 1. 接入前准备
 
@@ -41,7 +44,7 @@
 
 **你拿到的文件**：发布包 `kazoeplus-sdk-<版本>.zip` 解压后的 `ios/KazoePlus.xcframework`。
 
-**接入的步骤**：引入 SDK（§3）→ 在 App 启动时初始化（§4）→ 玩家登录时调用 `login`（§6）→ 在游戏里埋自己的事件（§6、§8）→ 打开调试模式逐个验证事件（§12）→ 关掉调试模式上线（§14）。
+**接入的步骤**：引入 SDK（§3）→ 在 App 启动时初始化（§4）→ 玩家登录时调用 `login`（§6）→ **拿到归因结果时记归因渠道（§7，必须接入）** → 在游戏里埋自己的事件（§6、§9）→ 打开调试模式逐个验证事件（§13）→ 关掉调试模式上线（§15）。
 
 ## 2. 五分钟跑通
 
@@ -93,9 +96,9 @@
    [KazoePlus] 调试：hello_kazoeplus → ok
    ```
 
-   没看到的话，看 [§15 排查](#15-排查数据没到)。
+   没看到的话，看 [§16 排查](#16-排查数据没到)。
 
-4. 跑通后删掉 `hello_kazoeplus` 这一行，按 §6、§8 埋正式的事件。**上线前把 `debug` 改回 `NO` / `false`**（调试模式的数据不入库）。
+4. 跑通后删掉 `hello_kazoeplus` 这一行，按 §6、§9 埋正式的事件，**归因渠道（§7）必须接入**。**上线前把 `debug` 改回 `NO` / `false`**（调试模式的数据不入库）。
 
 ## 3. 引入 SDK
 
@@ -130,10 +133,10 @@ Objective-C 工程只要在用到的 `.m` 里 `#import` 就行，不用改 Build
 KPConfig *config = [[KPConfig alloc] initWithAppId:@"your_app_id"
                                          clientKey:@"your_client_key"
                                          serverUrl:@"https://collect.example.com"];
-config.debug = NO;                  // 调试模式，见 §12。上线前必须是 NO
+config.debug = NO;                  // 调试模式，见 §13。上线前必须是 NO
 config.enableLog = NO;              // 打印 SDK 的日志
-config.requireConsent = NO;         // 需要玩家同意之后才采集，见 §11
-config.autoTrack = KPAutoTrackAll;  // 自动采集，见 §9
+config.requireConsent = NO;         // 需要玩家同意之后才采集，见 §12
+config.autoTrack = KPAutoTrackAll;  // 自动采集，见 §10
 config.flushInterval = 15;          // 每隔多少秒发送一次
 config.flushBulkSize = 30;          // 攒够多少条就发送
 config.distinctId = nil;            // 游戏自己内部的设备 ID；没有就不设，见 §5
@@ -161,10 +164,10 @@ KazoePlus.initialize(config: config)
 | `appId` | `NSString` | 必填 | 项目标识 |
 | `clientKey` | `NSString` | 必填 | 接入码 |
 | `serverUrl` | `NSString` | 必填 | 接收地址，只写到域名（不带 `/v1/track`）。要用 https（iOS 的 ATS 默认禁止 http） |
-| `debug` | `BOOL` | `NO` | 调试模式：每条事件立即单独发送，服务端当场校验并返回结果，**数据不入库**。见 §12 |
+| `debug` | `BOOL` | `NO` | 调试模式：每条事件立即单独发送，服务端当场校验并返回结果，**数据不入库**。见 §13 |
 | `enableLog` | `BOOL` | `NO` | 打印 SDK 的日志：Xcode 控制台里能看到；"控制台"App 里用子系统 `com.kazoeplus.sdk` 或搜索 `KazoePlus` 筛选 |
-| `requireConsent` | `BOOL` | `NO` | 打开后，调用 `optInTracking` 之前什么都不采集、不上报。见 §11 |
-| `autoTrack` | `KPAutoTrackOptions` | `KPAutoTrackAll` | 自动采集哪些事件：`KPAutoTrackInstall`、`KPAutoTrackStart`、`KPAutoTrackEnd` 可以任意组合，`KPAutoTrackNone`（Swift 里是 `[]`）全关。见 §9 |
+| `requireConsent` | `BOOL` | `NO` | 打开后，调用 `optInTracking` 之前什么都不采集、不上报。见 §12 |
+| `autoTrack` | `KPAutoTrackOptions` | `KPAutoTrackAll` | 自动采集哪些事件：`KPAutoTrackInstall`、`KPAutoTrackStart`、`KPAutoTrackEnd` 可以任意组合，`KPAutoTrackNone`（Swift 里是 `[]`）全关。见 §10 |
 | `flushInterval` | `NSTimeInterval`（秒） | `15` | 定时发送的间隔。不是正数时用默认值；小于 1 秒按 1 秒算 |
 | `flushBulkSize` | `NSInteger` | `30` | 缓存里攒够这么多条就立即发送。小于 1 时用默认值 |
 | `distinctId` | `NSString` | 不填 | 设备 ID。做法 A（游戏有自己内部的设备 ID）时填上，从第一条事件起就用它，并保存下来；不填（`nil` 或空字符串）用 SDK 生成的。见 §5「设备 ID 要和游戏服务器用同一套」 |
@@ -185,7 +188,7 @@ KazoePlus.initialize(config: config)
 
 **属性**：描述这次事件的键值对。属性分三种，**同名时后者覆盖前者**：
 
-1. **预置属性**：SDK 自动采集的设备、系统信息，都以 `#` 开头，比如 `#os_version`、`#device_model`。见 §10。
+1. **预置属性**：SDK 自动采集的设备、系统信息，都以 `#` 开头，比如 `#os_version`、`#device_model`。见 §11。
 2. **公共属性**：用 `setSuperProperties` 设置，之后每条事件都自动带上，比如区服、渠道。会保存在手机上，下次启动还在。
 3. **事件属性**：`track` 时传的属性，只对这一条事件有效。
 
@@ -250,8 +253,8 @@ KazoePlus.track("level_up", properties: ["level": 3, "stage": "1-4"])
 KazoePlus.track("open_shop")
 ```
 
-- `eventName`：事件名，不能为空。建议用小写字母、数字、下划线，字母开头，最长 50 个字符（见 §7 的命名规则）。
-- `properties`：事件属性，可以不传（`nil`）。值的类型见 §7。
+- `eventName`：事件名，不能为空。建议用小写字母、数字、下划线，字母开头，最长 50 个字符（见 §8 的命名规则）。
+- `properties`：事件属性，可以不传（`nil`）。值的类型见 §8。
 - 调用时 SDK 就把属性复制一份，之后你再改自己的字典不影响这条事件。
 - 事件先存进本地缓存，按 `flushInterval` / `flushBulkSize` 批量发送，不是每条都立即发（调试模式除外）。
 - 事件名为空、属性里有不能转成 JSON 的值、整条超过 64 KiB 时，这条事件被丢弃（打开日志时有提示）。
@@ -352,7 +355,7 @@ KazoePlus.enableTracking(false)   // 暂停
 KazoePlus.enableTracking(true)    // 恢复
 ```
 
-暂停期间的 `track` 直接丢弃（不缓存）；已经缓存的照常发送。**不保存**：App 重启后恢复成采集状态。要永久停止某个玩家的采集，用 `optOutTracking`（§11）。
+暂停期间的 `track` 直接丢弃（不缓存）；已经缓存的照常发送。**不保存**：App 重启后恢复成采集状态。要永久停止某个玩家的采集，用 `optOutTracking`（§12）。
 
 ### optOutTracking / optInTracking：玩家拒绝、同意采集
 
@@ -370,7 +373,7 @@ KazoePlus.optOutTracking()
 KazoePlus.optInTracking()
 ```
 
-见 §11。
+见 §12。
 
 ### sdkVersion：SDK 版本
 
@@ -385,7 +388,69 @@ NSString *version = [KazoePlus sdkVersion];
 let version = KazoePlus.sdkVersion()
 ```
 
-## 7. 属性值的类型和限制
+## 7. 必须接入：归因渠道
+
+> **每个游戏都必须接入这一章，不是可选的。** 拿到归因结果时，要把归因渠道写进公共属性 `media_source`（必填）、`campaign`，并记一条 `attribution` 事件；**自然量也要记**（`media_source` 写 `organic`）。
+>
+> 不接的话，后台按"归因渠道"（买量来源）看新增、留存、付费的报表全是空的，没法评估买量效果。上线前检查（§15）里有这一项。
+
+为了在后台按"归因渠道"（买量来源）看新增、留存、付费，游戏要把归因结果写进公共属性。名字是固定的约定：
+
+| 名字 | 种类 | 说明 |
+|---|---|---|
+| `media_source` | 公共属性，字符串，必填 | 归因平台给的渠道原值，**写入前统一转成小写**，其余不改写。自然量写 `organic`；平台不给具体来源时写平台给的原值（同样转小写）；拿不到归因就不设 |
+| `campaign` | 公共属性，字符串，可选 | 广告系列原值，**写入前同样转成小写** |
+| `attribution` | 事件 | 拿到归因结果时记一条，带上面两个属性。**自然量也记**（`media_source = organic`） |
+
+什么时候写：
+
+- 只在拿到归因结果的那一次写，通常是安装后第一次启动。
+- 公共属性会保存，之后的事件都带上，下次启动不用再设。
+- 归因 SDK 每次启动都回调的，用它给的"是否首次启动"判断，只写第一次。
+- 自然量也要写（`media_source` 写 `organic`，并记 `attribution`）。拿不到归因结果时什么都不设。
+
+示例（回调里调一次）：
+
+```objc
+// 方法名、参数换成你的归因 SDK 回调给的
+- (void)onAttributionWithMediaSource:(NSString *)mediaSource
+                            campaign:(NSString *)campaign
+                       isFirstLaunch:(BOOL)isFirstLaunch {
+    if (!isFirstLaunch) return;                          // 只写第一次
+    if (mediaSource.length == 0) return;                 // 拿不到归因就不设
+    NSMutableDictionary *props = [NSMutableDictionary dictionary];
+    props[@"media_source"] = mediaSource.lowercaseString;   // 自然量传 @"organic"
+    if (campaign.length > 0) props[@"campaign"] = campaign.lowercaseString;
+    [KazoePlus setSuperProperties:props];
+    [KazoePlus track:@"attribution" properties:props];
+}
+```
+
+```swift
+func onAttributionResult(_ result: AttributionResult) {   // 回调名、参数类型换成你的归因 SDK 的
+    guard result.isFirstLaunch else { return }            // 只写第一次
+    guard let source = result.mediaSource, !source.isEmpty else { return }   // 拿不到归因就不设
+    var props: [String: Any] = ["media_source": source.lowercased()]   // 自然量传 "organic"
+    if let campaign = result.campaign { props["campaign"] = campaign.lowercased() }
+    KazoePlus.setSuperProperties(props)
+    KazoePlus.track("attribution", properties: props)
+}
+```
+
+`mediaSource`、`campaign`、`isFirstLaunch`（Swift 里是 `result.mediaSource` 等）是占位名，从你接的归因 SDK 里取（比如 AppsFlyer 的转化数据回调、Singular 的设备归因回调）。我们的文档不写各家归因 SDK 的具体代码。
+
+卸载重装：重装后第一次启动会再拿到归因结果，用同样的代码再写一次就行，游戏不用另外处理。
+
+在后台怎么看：
+
+- 每个游戏默认有一个用户维度"归因渠道"，在分组和筛选里选它。
+- 按角色看时，登录前的事件落在"(空)"（那时还没有角色 ID）；要看这些事件，用设备。
+- 按归因渠道看收入，用角色。
+- 角色登录后，客户端还没有退后台或重新启动之前，这个角色按角色看会落在"(空)"；新角色当天的付款也可能短暂落在"(空)"。
+
+`media_source`、`campaign`、`attribution` 是固定约定。改了属性名 `media_source`，默认的"归因渠道"维度按角色、按设备都取不到值；改了 `attribution` 的事件名，或者关掉自动采集的启动、退后台事件，按角色就对不上。
+
+## 8. 属性值的类型和限制
 
 ### 值的类型
 
@@ -409,7 +474,7 @@ let version = KazoePlus.sdkVersion()
 ### 名字的规则
 
 - **事件名、属性名**：字母开头，只含字母、数字、下划线，最长 50 个字符。建议全用小写加下划线，比如 `level_up`、`item_id`。
-- 正式模式下 SDK 不检查名字，照样上报；但服务端入库时**事件名和顶层属性名统一转成小写**，属性名里的点号换成下划线。所以 `LevelUp` 和 `levelup` 会被当成同一个事件，别靠大小写区分。调试模式会检查名字，不合规的打提示（§12）。
+- 正式模式下 SDK 不检查名字，照样上报；但服务端入库时**事件名和顶层属性名统一转成小写**，属性名里的点号换成下划线。所以 `LevelUp` 和 `levelup` 会被当成同一个事件，别靠大小写区分。调试模式会检查名字，不合规的打提示（§13）。
 - **不要用 `#` 开头的属性名**：那是预置属性的前缀。你传的同名属性会覆盖 SDK 采集的预置属性。
 - **不要用 `kp_` 开头的事件名**：那是自动采集事件的前缀。
 
@@ -418,9 +483,9 @@ let version = KazoePlus.sdkVersion()
 - 一条事件（连同所有属性）序列化后最多 **64 KiB**，超过的在本地丢弃。
 - 属性的个数没有硬性限制，但建议一条事件几十个以内。长文本（聊天内容、完整的日志）不要放进属性。
 
-## 8. 常见埋点场景
+## 9. 常见埋点场景
 
-下面是常见的写法，事件名、属性名按你们自己的埋点方案来。
+下面是常见的写法，事件名、属性名按你们自己的埋点方案来。**归因渠道不在这里，见 [§7](#7-必须接入归因渠道)，每个游戏都必须接入。**
 
 **启动时设置公共属性**：
 
@@ -546,65 +611,7 @@ KazoePlus.track("game_quit")
 KazoePlus.flush()   // 尽量在 App 被杀掉前发出去
 ```
 
-**记录归因渠道**：
-
-为了在后台按"归因渠道"（买量来源）看新增、留存、付费，游戏要把归因结果写进公共属性。名字是固定的约定：
-
-| 名字 | 种类 | 说明 |
-|---|---|---|
-| `media_source` | 公共属性，字符串，必填 | 归因平台给的渠道原值，**写入前统一转成小写**，其余不改写。自然量写 `organic`；平台不给具体来源时写平台给的原值（同样转小写）；拿不到归因就不设 |
-| `campaign` | 公共属性，字符串，可选 | 广告系列原值，**写入前同样转成小写** |
-| `attribution` | 事件 | 拿到归因结果时记一条，带上面两个属性。**自然量也记**（`media_source = organic`） |
-
-什么时候写：
-
-- 只在拿到归因结果的那一次写，通常是安装后第一次启动。
-- 公共属性会保存，之后的事件都带上，下次启动不用再设。
-- 归因 SDK 每次启动都回调的，用它给的"是否首次启动"判断，只写第一次。
-- 自然量也要写（`media_source` 写 `organic`，并记 `attribution`）。拿不到归因结果时什么都不设。
-
-示例（回调里调一次）：
-
-```objc
-// 方法名、参数换成你的归因 SDK 回调给的
-- (void)onAttributionWithMediaSource:(NSString *)mediaSource
-                            campaign:(NSString *)campaign
-                       isFirstLaunch:(BOOL)isFirstLaunch {
-    if (!isFirstLaunch) return;                          // 只写第一次
-    if (mediaSource.length == 0) return;                 // 拿不到归因就不设
-    NSMutableDictionary *props = [NSMutableDictionary dictionary];
-    props[@"media_source"] = mediaSource.lowercaseString;   // 自然量传 @"organic"
-    if (campaign.length > 0) props[@"campaign"] = campaign.lowercaseString;
-    [KazoePlus setSuperProperties:props];
-    [KazoePlus track:@"attribution" properties:props];
-}
-```
-
-```swift
-func onAttributionResult(_ result: AttributionResult) {   // 回调名、参数类型换成你的归因 SDK 的
-    guard result.isFirstLaunch else { return }            // 只写第一次
-    guard let source = result.mediaSource, !source.isEmpty else { return }   // 拿不到归因就不设
-    var props: [String: Any] = ["media_source": source.lowercased()]   // 自然量传 "organic"
-    if let campaign = result.campaign { props["campaign"] = campaign.lowercased() }
-    KazoePlus.setSuperProperties(props)
-    KazoePlus.track("attribution", properties: props)
-}
-```
-
-`mediaSource`、`campaign`、`isFirstLaunch`（Swift 里是 `result.mediaSource` 等）是占位名，从你接的归因 SDK 里取（比如 AppsFlyer 的转化数据回调、Singular 的设备归因回调）。我们的文档不写各家归因 SDK 的具体代码。
-
-卸载重装：重装后第一次启动会再拿到归因结果，用同样的代码再写一次就行，游戏不用另外处理。
-
-在后台怎么看：
-
-- 每个游戏默认有一个用户维度"归因渠道"，在分组和筛选里选它。
-- 按角色看时，登录前的事件落在"(空)"（那时还没有角色 ID）；要看这些事件，用设备。
-- 按归因渠道看收入，用角色。
-- 角色登录后，客户端还没有退后台或重新启动之前，这个角色按角色看会落在"(空)"；新角色当天的付款也可能短暂落在"(空)"。
-
-`media_source`、`campaign`、`attribution` 是固定约定。改了属性名 `media_source`，默认的"归因渠道"维度按角色、按设备都取不到值；改了 `attribution` 的事件名，或者关掉自动采集的启动、退后台事件，按角色就对不上。
-
-## 9. 自动采集的事件
+## 10. 自动采集的事件
 
 SDK 自动上报下面三个事件，不用你写代码。可以用配置项 `autoTrack` 分别关掉。
 
@@ -621,7 +628,7 @@ SDK 自动上报下面三个事件，不用你写代码。可以用配置项 `au
 - 用 UIScene 的 App 在 `didFinishLaunching` 里初始化时，界面还没进入前台，冷启动的 `kp_app_start` 要等界面出现时才报，所以会排在初始化之后马上 `track` 的事件后面。
 - 自动采集的事件名都以 `kp_` 开头，和数数的 `ta_app_install`、`ta_app_start`、`ta_app_end` 一一对应。
 
-## 10. 预置属性
+## 11. 预置属性
 
 每条事件都自动带下面这些属性，不用你传：
 
@@ -640,11 +647,11 @@ SDK 自动上报下面三个事件，不用你写代码。可以用配置项 `au
 | `#system_language` | 字符串 | 系统首选语言 | `zh-Hans-CN` |
 | `#zone_offset` | 数字 | 设备时区相对 UTC 的小时数，可以是小数 | `8` |
 
-另外 `kp_app_start` 带 `#resume_from_background`，`kp_app_end` 带 `#duration`（§9）。
+另外 `kp_app_start` 带 `#resume_from_background`，`kp_app_end` 带 `#duration`（§10）。
 
 不采集运营商、位置、IDFA、IDFV。预置属性的名字和数数一样，同时接数数时可以直接对照。
 
-## 11. 授权（欧盟玩家等）
+## 12. 授权（欧盟玩家等）
 
 SDK 不会替你弹授权框，要不要征求同意、怎么征求，是你们的合规流程。SDK 提供三个开关：
 
@@ -682,12 +689,12 @@ showPrivacyDialog(onAgree: {
 
 已经同意或拒绝过的玩家，SDK 记得他的选择，不用每次启动都调用；每次启动都调用同样的选择也没关系。
 
-## 12. 调试和联调
+## 13. 调试和联调
 
 **调试模式**（`debug = YES`）是联调用的：
 
 - 每条事件**立即单独发送**，服务端当场校验并把结果返回给 SDK，**数据不入库**，不会污染正式数据。
-- SDK 在本地检查事件名和属性名（§7 的规则），不合规的打提示，事件照样发送。
+- SDK 在本地检查事件名和属性名（§8 的规则），不合规的打提示，事件照样发送。
 - 调试模式下的事件只放在内存里，不写进本地缓存；之前缓存的正式数据也不会在调试模式下发出去，关掉调试之后照常发。
 - 每个项目每分钟最多 60 次请求，只在联调时用。
 
@@ -715,9 +722,9 @@ showPrivacyDialog(onAgree: {
 | `too_large` | 这一条超过 64 KiB | 减少属性、去掉长文本 |
 | `missing_field`、`not_object` | 缺字段、格式不对 | 用 SDK 不会出现；出现了请联系我们 |
 
-其他日志的含义见 §15。
+其他日志的含义见 §16。
 
-## 13. SDK 替你处理的事
+## 14. SDK 替你处理的事
 
 - **缓存和批量发送**：事件先存进 App 自己目录下的 SQLite，每 `flushInterval` 秒、攒够 `flushBulkSize` 条、退到后台时批量发送（每批最多 100 条，gzip 压缩）。
 - **重试**：网络错误、服务端临时出错时保留数据、退避重试（15 秒起，每次翻倍，最长 10 分钟），网络恢复、回到前台时立即再试。服务端确认收到才从缓存里删。
@@ -731,12 +738,13 @@ showPrivacyDialog(onAgree: {
 - **去重**：每条事件有唯一的 `#uuid`，重试时不变，服务端按它去重，不会重复入库。
 - **服务端要求暂停**：极少数情况下（比如客户端出了严重问题）我们会让 SDK 暂停采集一段时间，SDK 自动遵守，到期后恢复，不用你处理。
 
-## 14. 上线前检查
+## 15. 上线前检查
 
 - [ ] `debug` 是 `NO`。
 - [ ] `serverUrl`、`appId`、`clientKey` 是正式环境的值（不是测试项目的）。
 - [ ] `initWithConfig:` 在 `didFinishLaunchingWithOptions` 里调用，控制台里没有"还没有 init"的提示。
 - [ ] 设备 ID 和游戏服务器是同一套（§5）：用做法 A 的，初始化时传入了游戏自己内部的设备 ID；用做法 B 的，把 KazoePlus SDK 生成的设备 ID 读出来发给了游戏服务器。用调试模式核对一次，客户端和服务器报的 `#distinct_id` 是同一个值。
+- [ ] **归因渠道已接入（§7）**：拿到归因结果时把 `media_source`（转小写，自然量写 `organic`）、`campaign` 设成了公共属性，并记了 `attribution` 事件；用调试模式确认 `attribution` 的结果是 `ok`。
 - [ ] 玩家登录（选好角色）后调用了 `login`，登出时调用了 `logout`，切换角色时用新的角色 ID 调用了 `login`。
 - [ ] 区服、渠道这类信息设成了公共属性，切换时更新了。
 - [ ] 需要征求同意的地区打开了 `requireConsent`，并且在玩家同意时调用了 `optInTracking`、拒绝时调用了 `optOutTracking`。
@@ -744,7 +752,7 @@ showPrivacyDialog(onAgree: {
 - [ ] 在真机上跑一遍：启动、退到后台、回到前台，确认收到了 `kp_app_start`、`kp_app_end`。
 - [ ] Archive 之后生成隐私报告，里面有 KazoePlus 的条目。
 
-## 15. 排查：数据没到
+## 16. 排查：数据没到
 
 先打开 `enableLog = YES`（最好同时打开 `debug = YES`），看控制台里的 `[KazoePlus]` 日志：
 
@@ -761,7 +769,7 @@ showPrivacyDialog(onAgree: {
 
 用 `http://` 的 `serverUrl` 会被 iOS 的 ATS 拦下，一直发不出去：一定要用 https。
 
-## 16. 常见问题
+## 17. 常见问题
 
 **数据在哪里看？** 在 KazoePlus 后台查。客户端上报的数据和游戏服务器日志的数据在同一张事件表里，客户端上报的 `source` 列是 `client`。
 

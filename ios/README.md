@@ -41,3 +41,4 @@
 | target → General → Frameworks, Libraries, and Embedded Content | `KazoePlus.xcframework` 设成 Embed & Sign（为了把隐私清单带进 App 包） |
 | `KPDemoObjC/AppDelegate.m`、`KPDemo/AppDelegate.swift` | 在 `didFinishLaunching` 里初始化（含设备 ID）、设公共属性 |
 | `KPDemoObjC/ViewController.m`、`KPDemo/ViewController.swift` | 登录/切换角色/登出、几类典型事件、读设备 ID、授权、flush |
+| `onAttribution...`（同上两个文件） | **归因渠道（必须接入，docs/ios-sdk.md §7）**：在你们的归因 SDK 回调里调一次 |
