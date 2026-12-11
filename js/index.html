@@ -49,13 +49,8 @@
       requireConsent: false,                         // 需要先征求同意的地区改成 true，同意后调用 optInTracking()
       autoTrack: { pageview: true, pageHide: true }, // 自动采集 kp_pageview、kp_page_hide
     })
-    // 2. 紧跟在 init 后面设置公共属性：kp_pageview 也会带上
-    const channel = new URLSearchParams(location.search).get("channel") || "official"
-    KazoePlus.setSuperProperties({ channel })
-    // 3. 做法 B：把 SDK 的设备 ID 发给游戏服务器（这里只打印出来，实际放进你们的登录请求里）
-    console.log("设备 ID（发给游戏服务器，服务器上报时 #distinct_id 用它）：", KazoePlus.getDistinctId())
-
-    // 4. 归因渠道（可选，投了广告时；docs/js-sdk.md 常见埋点场景）：第一次打开时读链接里的来源参数
+    // 2. 归因渠道（可选，投了广告时；docs/js-sdk.md 常见埋点场景）：紧跟在 init 后面，第一次打开时读链接里的来源参数，
+    //    设公共属性 media_source / campaign（kp_pageview 也会带上）
     recordAttribution()
     function recordAttribution() {
       if (localStorage.getItem("my_game_attributed")) return            // 只写第一次
@@ -65,16 +60,19 @@
       const props = { media_source: source.toLowerCase() }
       const campaign = q.get("utm_campaign")
       if (campaign) props.campaign = campaign.toLowerCase()
-      KazoePlus.setSuperProperties(props)
+      KazoePlus.setSuperProperties(props)                              // 之后每条事件都带归因渠道，下次打开还在
       KazoePlus.track("attribution", props)
       localStorage.setItem("my_game_attributed", "1")
     }
+
+    // 3. 做法 B：把 SDK 的设备 ID 发给游戏服务器（这里只打印出来，实际放进你们的登录请求里）
+    console.log("设备 ID（发给游戏服务器，服务器上报时 #distinct_id 用它）：", KazoePlus.getDistinctId())
 
     const logEl = document.getElementById("log")
     const log = (s) => { logEl.textContent += new Date().toLocaleTimeString() + "  " + s + "\n"; logEl.scrollTop = 1e9 }
     const showInfo = () => {
       document.getElementById("info").textContent =
-        `SDK ${KazoePlus.VERSION}　设备 ID：${KazoePlus.getDistinctId()}　渠道：${channel}`
+        `SDK ${KazoePlus.VERSION}　设备 ID：${KazoePlus.getDistinctId()}`
     }
     showInfo()
 

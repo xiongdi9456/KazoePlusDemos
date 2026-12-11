@@ -29,19 +29,10 @@ public class KazoePlusDemo : MonoBehaviour
     }
 
 #if UNITY_IOS || UNITY_ANDROID
-    /// <summary>
-    /// 归因渠道（iOS、Android 包必须接入，unity-sdk.md §7；PC 包不接入）。方法名、参数换成你们的归因 SDK 回调给的。
-    /// 拿不到归因时什么都不做：不设 media_source、不记 attribution，不要传 ""、"unknown" 这类占位值。
-    /// </summary>
-    void OnAttributionResult(string mediaSource, string campaign, bool isFirstLaunch)
+    void Attribution(string mediaSource, string campaign)
     {
-        if (!isFirstLaunch) return;                          // 只写第一次
-        if (string.IsNullOrEmpty(mediaSource)) return;       // 拿不到归因就不设
-        var props = new Dictionary<string, object> { ["media_source"] = mediaSource.ToLowerInvariant() }; // 转小写；自然量传 "organic"
-        if (!string.IsNullOrEmpty(campaign)) props["campaign"] = campaign.ToLowerInvariant();
-        KazoePlus.SetSuperProperties(props);                 // 之后每条事件都带归因渠道
-        KazoePlus.Track("attribution", props);               // 记一条 attribution，自然量也记
-        Append("公共属性 media_source=" + props["media_source"] + "，Track attribution");
+        var props = KazoePlusBoot.OnAttributionResult(mediaSource, campaign, true);
+        if (props != null) Append("公共属性 media_source=" + props["media_source"] + "，Track attribution");
     }
 #endif
 
@@ -111,11 +102,11 @@ public class KazoePlusDemo : MonoBehaviour
         GUILayout.EndHorizontal();
 
 #if UNITY_IOS || UNITY_ANDROID
-        // iOS、Android 包必须接入（unity-sdk.md §7）：在你们的归因 SDK（AppsFlyer、Adjust、Singular 等）回调里调一次 OnAttributionResult
+        // iOS、Android 包必须接入（unity-sdk.md §7）：实际接入时由归因 SDK 的回调调 KazoePlusBoot.OnAttributionResult，见 KazoePlusBoot.cs
         GUILayout.Label("归因渠道（iOS、Android 包必须接入）");
         GUILayout.BeginHorizontal();
-        if (GUILayout.Button("模拟归因回调：买量（Facebook Ads）")) OnAttributionResult("Facebook Ads", "Spring_Sale", true);
-        if (GUILayout.Button("模拟归因回调：自然量")) OnAttributionResult("organic", null, true);
+        if (GUILayout.Button("模拟归因回调：买量（Facebook Ads）")) Attribution("Facebook Ads", "Spring_Sale");
+        if (GUILayout.Button("模拟归因回调：自然量")) Attribution("organic", null);
         GUILayout.EndHorizontal();
 #else
         GUILayout.Label("归因渠道：PC 包不接入（只有 iOS、Android 包要接；编辑器里切到 iOS 或 Android 平台能看到示例）");

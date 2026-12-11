@@ -27,9 +27,9 @@ Unity 游戏接入 KazoePlus Unity 插件的示例（工程 `KPUnityDemo/`）。
 
 | 位置 | 说明 |
 |---|---|
-| `KazoePlusDemo.cs` 的 `OnAttributionResult` | **归因渠道（iOS、Android 包必须接入，unity-sdk.md §7）**：在你们的归因回调里调一次。PC 包不接入，demo 里用 `#if UNITY_IOS \|\| UNITY_ANDROID` 包着；编辑器切到 iOS 或 Android 平台能看到按钮 |
+| `KazoePlusBoot.cs` 的 `OnAttributionResult` | **归因渠道（iOS、Android 包必须接入，unity-sdk.md §7）**：设公共属性 `media_source` / `campaign`、记 `attribution`；在你们的归因 SDK 回调里调一次（demo 用两个按钮模拟回调）。PC 包不接入，demo 里用 `#if UNITY_IOS \|\| UNITY_ANDROID` 包着；编辑器切到 iOS 或 Android 平台能看到按钮 |
 | `LocalPackages/com.kazoeplus.sdk-1.0.0.tgz` | 插件（发布包 `unity/` 下的同名文件） |
 | `Packages/manifest.json` | `"com.kazoeplus.sdk": "file:../LocalPackages/com.kazoeplus.sdk-1.0.0.tgz"` |
-| `Assets/KazoePlusDemo/KazoePlusBoot.cs` | 在第一个场景的 `Awake` 里初始化、设公共属性 |
+| `Assets/KazoePlusDemo/KazoePlusBoot.cs` | 在第一个场景的 `Awake` 里初始化、初始化归因 SDK 的位置 |
 | `Assets/KazoePlusDemo/KazoePlusDemo.cs` | 登录/切换角色/登出、几类典型事件、授权、Flush（IMGUI 画的按钮） |
 | `Assets/Scenes/Demo.unity` | 一个 GameObject，挂着上面两个脚本 |

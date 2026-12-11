@@ -26,9 +26,9 @@
 
 | 文件 | 说明 |
 |---|---|
-| `MainActivity.java` 的 `onAttribution` | **归因渠道（必须接入，docs/android-sdk.md §7）**：在你们的归因回调里调一次 |
+| `DemoApp.java` 的 `onAttributionResult` | **归因渠道（必须接入，docs/android-sdk.md §7）**：设公共属性 `media_source` / `campaign`、记 `attribution`；在你们的归因 SDK 回调里调一次（demo 用两个按钮模拟回调） |
 | `app/libs/kazoeplus-1.0.0.aar` | SDK（发布包 `android/` 下的同名文件） |
 | `app/build.gradle` | `implementation files("libs/kazoeplus-1.0.0.aar")`；release 开着 R8，不用给 SDK 加规则 |
-| `DemoApp.java` | 在 `Application.onCreate` 里初始化、设公共属性 |
+| `DemoApp.java` | 在 `Application.onCreate` 里初始化、初始化归因 SDK 的位置 |
 | `MainActivity.java` | 登录/切换角色/登出、几类典型事件、授权、flush |
 | `AndroidManifest.xml` | 注册 `DemoApp`；权限由 AAR 自动合并 |

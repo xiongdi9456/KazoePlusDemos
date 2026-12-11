@@ -19,7 +19,7 @@
    python3 -m http.server 8000
    ```
 
-   浏览器打开 http://localhost:8000/ ，地址后面加 `?channel=xxx` 可以看到渠道公共属性的效果。
+   浏览器打开 http://localhost:8000/ ，地址后面加 `?utm_source=facebook&utm_campaign=spring_sale` 可以看到归因渠道公共属性的效果（只在第一次打开时写；要再看一次，在开发者工具里清掉这个网站的 localStorage）。
 3. 打开开发者工具的 Console，点按钮，看到 `[KazoePlus] 调试：xxx → ok` 就说明数据格式没问题。
 
 `config.js` 里默认开着调试模式（数据不入库），正式接入时改成 `false`。

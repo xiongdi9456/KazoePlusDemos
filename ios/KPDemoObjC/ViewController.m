@@ -1,5 +1,6 @@
 #import "ViewController.h"
 #import <KazoePlus/KazoePlus.h>
+#import "AppDelegate.h"
 
 @interface ViewController ()
 @property (nonatomic, strong) UIStackView *stack;
@@ -82,13 +83,13 @@
         [weakSelf append:@"flush"];
     }];
 
-    // 必须接入（docs/ios-sdk.md §7）：在你们的归因 SDK（AppsFlyer、Adjust、Singular 等）回调里调一次 onAttribution...
+    // 必须接入（docs/ios-sdk.md §7）：实际接入时由归因 SDK 的回调调 [AppDelegate onAttributionWithMediaSource:...]，见 AppDelegate.m
     [self section:@"归因渠道（必须接入）"];
     [self button:@"模拟归因回调：买量（Facebook Ads）" action:^{
-        [weakSelf onAttributionWithMediaSource:@"Facebook Ads" campaign:@"Spring_Sale" isFirstLaunch:YES];
+        [weakSelf attributionWithMediaSource:@"Facebook Ads" campaign:@"Spring_Sale"];
     }];
     [self button:@"模拟归因回调：自然量" action:^{
-        [weakSelf onAttributionWithMediaSource:@"organic" campaign:nil isFirstLaunch:YES];
+        [weakSelf attributionWithMediaSource:@"organic" campaign:nil];
     }];
 
     [self section:@"设备 ID"];
@@ -128,19 +129,9 @@
     [self append:@"track role_logout，logout"];
 }
 
-// 归因渠道（必须接入，docs/ios-sdk.md §7）。方法名、参数换成你们的归因 SDK 回调给的。
-- (void)onAttributionWithMediaSource:(NSString *)mediaSource
-                            campaign:(NSString *)campaign
-                       isFirstLaunch:(BOOL)isFirstLaunch {
-    if (!isFirstLaunch) return;              // 只写第一次
-    if (mediaSource.length == 0) return;     // 拿不到归因：什么都不做
-    // 不要传 ""、"unknown" 这类占位值：后台会把它当成真实渠道记下来，而且取首次值，之后改不回来
-    NSMutableDictionary *props = [NSMutableDictionary dictionary];
-    props[@"media_source"] = mediaSource.lowercaseString;   // 转小写；自然量传 @"organic"
-    if (campaign.length > 0) props[@"campaign"] = campaign.lowercaseString;
-    [KazoePlus setSuperProperties:props];                   // 之后每条事件都带归因渠道
-    [KazoePlus track:@"attribution" properties:props];      // 记一条 attribution，自然量也记
-    [self append:[NSString stringWithFormat:@"公共属性 %@，track attribution", props]];
+- (void)attributionWithMediaSource:(NSString *)mediaSource campaign:(NSString *)campaign {
+    NSDictionary *props = [AppDelegate onAttributionWithMediaSource:mediaSource campaign:campaign isFirstLaunch:YES];
+    if (props) [self append:[NSString stringWithFormat:@"公共属性 %@，track attribution", props]];
 }
 
 - (void)refreshInfo {

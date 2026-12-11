@@ -39,6 +39,6 @@
 |---|---|
 | `KazoePlus.xcframework` | SDK（发布包 `ios/` 下的同名文件） |
 | target → General → Frameworks, Libraries, and Embedded Content | `KazoePlus.xcframework` 设成 Embed & Sign（为了把隐私清单带进 App 包） |
-| `KPDemoObjC/AppDelegate.m`、`KPDemo/AppDelegate.swift` | 在 `didFinishLaunching` 里初始化（含设备 ID）、设公共属性 |
+| `KPDemoObjC/AppDelegate.m`、`KPDemo/AppDelegate.swift` | 在 `didFinishLaunching` 里初始化（含设备 ID）、初始化归因 SDK 的位置 |
 | `KPDemoObjC/ViewController.m`、`KPDemo/ViewController.swift` | 登录/切换角色/登出、几类典型事件、读设备 ID、授权、flush |
-| `onAttribution...`（同上两个文件） | **归因渠道（必须接入，docs/ios-sdk.md §7）**：在你们的归因 SDK 回调里调一次 |
+| `AppDelegate` 的 `onAttribution...`（同上两个文件） | **归因渠道（必须接入，docs/ios-sdk.md §7）**：设公共属性 `media_source` / `campaign`、记 `attribution`；在你们的归因 SDK 回调里调一次（demo 用两个按钮模拟回调） |

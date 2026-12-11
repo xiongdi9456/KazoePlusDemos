@@ -55,10 +55,10 @@ public class MainActivity extends Activity {
             }
         });
 
-        // 必须接入（docs/android-sdk.md §7）：在你们的归因 SDK（AppsFlyer、Adjust、Singular 等）回调里调一次 onAttribution
+        // 必须接入（docs/android-sdk.md §7）：实际接入时由归因 SDK 的回调调 DemoApp.onAttributionResult，见 DemoApp.java
         section("归因渠道（必须接入）");
-        button("模拟归因回调：买量（Facebook Ads）", new Runnable() { public void run() { onAttribution("Facebook Ads", "Spring_Sale", true); } });
-        button("模拟归因回调：自然量", new Runnable() { public void run() { onAttribution("organic", null, true); } });
+        button("模拟归因回调：买量（Facebook Ads）", new Runnable() { public void run() { attribution("Facebook Ads", "Spring_Sale"); } });
+        button("模拟归因回调：自然量", new Runnable() { public void run() { attribution("organic", null); } });
 
         section("授权");
         button("玩家同意采集", new Runnable() {
@@ -132,20 +132,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** 归因渠道（必须接入，docs/android-sdk.md §7）。方法名、参数换成你们的归因 SDK 回调给的。 */
-    private void onAttribution(String mediaSource, String campaign, boolean isFirstLaunch) {
-        if (!isFirstLaunch) return;                                   // 只写第一次
-        if (mediaSource == null || mediaSource.isEmpty()) return;     // 拿不到归因：什么都不做
-        // 不要传 ""、"unknown" 这类占位值：后台会把它当成真实渠道记下来，而且取首次值，之后改不回来
-        try {
-            JSONObject props = new JSONObject()
-                    .put("media_source", mediaSource.toLowerCase(Locale.ROOT));   // 转小写；自然量传 "organic"
-            if (campaign != null && !campaign.isEmpty()) props.put("campaign", campaign.toLowerCase(Locale.ROOT));
-            KazoePlus.setSuperProperties(props);            // 之后每条事件都带归因渠道
-            KazoePlus.track("attribution", props);          // 记一条 attribution，自然量也记
-            append("公共属性 " + props + "，track attribution");
-        } catch (JSONException ignored) {
-        }
+    private void attribution(String mediaSource, String campaign) {
+        JSONObject props = DemoApp.onAttributionResult(mediaSource, campaign, true);
+        if (props != null) append("公共属性 " + props + "，track attribution");
     }
 
     private void refreshInfo() {
