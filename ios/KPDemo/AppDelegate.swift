@@ -17,6 +17,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
         // 2. 紧跟在 init 后面、第一次 track 之前设置公共属性：启动事件也会带上
         KazoePlus.setSuperProperties(["channel": "appstore"])
+        // ⚠️ 归因渠道必须接入（docs/ios-sdk.md §7）：media_source / campaign 也是公共属性，但这里还拿不到，
+        //    要在归因 SDK 的回调里设，并记一条 attribution（自然量也记），见 ViewController.swift 的 onAttribution。
+        //    拿不到归因时什么都别做，不要在这里先填 ""、"unknown" 占位。
 
         // 3. 做法 B：把 SDK 的设备 ID 发给游戏服务器（这里只打印出来，实际放进你们的登录请求里）
         print("设备 ID（发给游戏服务器，服务器上报时 #distinct_id 用它）：\(KazoePlus.distinctId())")

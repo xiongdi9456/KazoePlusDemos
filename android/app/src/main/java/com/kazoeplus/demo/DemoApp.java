@@ -25,6 +25,9 @@ public class DemoApp extends Application {
             KazoePlus.setSuperProperties(new JSONObject().put("channel", "demo"));
         } catch (JSONException ignored) {
         }
+        // ⚠️ 归因渠道必须接入（docs/android-sdk.md §7）：media_source / campaign 也是公共属性，但这里还拿不到，
+        //    要在归因 SDK 的回调里设，并记一条 attribution（自然量也记），见 MainActivity.java 的 onAttribution。
+        //    拿不到归因时什么都别做，不要在这里先填 ""、"unknown" 占位。
 
         // 3. 做法 B：把 SDK 的设备 ID 发给游戏服务器（这里只打印出来，实际放进你们的登录请求里）
         android.util.Log.i("KPDemo", "设备 ID（发给游戏服务器，服务器上报时 #distinct_id 用它）：" + KazoePlus.getDistinctId());
