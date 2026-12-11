@@ -324,6 +324,7 @@ KazoePlus.clearSuperProperties()
 - `clearSuperProperties`：删掉全部公共属性。
 - 属性里有不能转成 JSON 的值时，这次调用整个作废，原来的公共属性不变。
 - 适合放公共属性的：区服、渠道、玩家的 VIP 等级、AB 实验分组这类"一段时间内不变、每条事件都想带"的信息。变了就再调用一次覆盖。
+- **归因渠道 `media_source`、`campaign` 也是公共属性，必须接入**，但不在启动时设：要等归因 SDK 回调给出结果后再用 `setSuperProperties` 设，并记一条 `attribution` 事件（自然量也记，`media_source` 写 `organic`），写法见 [§7](#7-必须接入归因渠道)。拿不到归因时什么都别设，不要先填 `""`、`unknown` 这类占位值。
 
 ### flush：立即发送
 
@@ -502,12 +503,14 @@ func onAttributionResult(_ result: AttributionResult) {   // 回调名、参数�
 [KazoePlus initWithConfig:config];
 // 紧跟在 init 后面：启动事件也会带上
 [KazoePlus setSuperProperties:@{@"channel": @"appstore"}];
+// 归因渠道 media_source / campaign 不在这里设：等归因 SDK 回调，见 §7（必须接入）
 ```
 
 ```swift
 KazoePlus.initialize(config: config)
 // 紧跟在 init 后面：启动事件也会带上
 KazoePlus.setSuperProperties(["channel": "appstore"])
+// 归因渠道 media_source / campaign 不在这里设：等归因 SDK 回调，见 §7（必须接入）
 ```
 
 **玩家登录、选服、选角色**：
