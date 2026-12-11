@@ -172,7 +172,7 @@ public class KazoePlusBoot : MonoBehaviour
 - **不会抛异常、不会让游戏崩溃**：参数不对时只在打开日志时提示，这次调用被忽略。
 - **不要在 `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` 阶段调用 `Init`**：编辑器里插件在这个阶段清理上一次 Play 留下的状态，同一阶段的回调谁先谁后不保证。放在 `Awake`、`Start` 或者更晚的 `RuntimeInitializeOnLoadMethod` 阶段（比如 `BeforeSceneLoad`）都可以。
 - **Unity 游戏通常在第一个场景里才初始化**，这时游戏已经在前台：iOS、Android SDK 会把这一刻当作冷启动，照常报 `kp_app_start`，不会漏。
-- **`Init` 之后紧接着调用的 `SetDistinctId`、`Login`、`SetSuperProperties` 对启动事件也生效**：启动事件推迟记，iOS 上记在这一帧的脚本之后，Android 和 PC 上在 `Init` 之后 1 秒（在那之前有 `Track`、`Flush` 或退到后台时提前）；时间都是 `Init` 的时间，不会排在 `Init` 之后上报的事件后面。所以如果启动时就知道角色 ID、渠道这些，**紧跟在 `Init` 后面、第一次 `Track` 之前设置**，启动事件也会带上。
+- **`Init` 之后紧接着调用的 `SetDistinctId`、`Login`、`SetSuperProperties` 对启动事件也生效**：启动事件推迟记，iOS 上记在这一帧的脚本之后，Android 和 PC 上在 `Init` 之后 1 秒（在那之前有 `Track`、`Flush` 或退到后台时提前）；时间都是 `Init` 的时间，不会排在 `Init` 之后上报的事件后面。所以如果启动时就知道角色 ID、区服这些，**紧跟在 `Init` 后面、第一次 `Track` 之前设置**，启动事件也会带上。
 
 ## 5. 基本概念
 
@@ -181,7 +181,7 @@ public class KazoePlusBoot : MonoBehaviour
 **属性**：描述这次事件的键值对。属性分三种，**同名时后者覆盖前者**：
 
 1. **预置属性**：SDK 自动采集的设备、系统信息，都以 `#` 开头，比如 `#os_version`、`#device_model`。见 §11。
-2. **公共属性**：用 `SetSuperProperties` 设置，之后每条事件都自动带上，比如区服、渠道。会保存在设备上，下次启动还在。
+2. **公共属性**：用 `SetSuperProperties` 设置，之后每条事件都自动带上，比如区服、VIP 等级。会保存在设备上，下次启动还在。
 3. **事件属性**：`Track` 时传的属性，只对这一条事件有效。
 
 **设备 ID（`#distinct_id`）**：标识一台设备。默认由 SDK 第一次启动时生成一个随机 ID 并保存。保存在哪、什么时候会变：
@@ -294,7 +294,7 @@ public static void ClearSuperProperties()
 ```
 
 ```csharp
-KazoePlus.SetSuperProperties(new Dictionary<string, object> { ["server_id"] = 12, ["channel"] = "taptap" });
+KazoePlus.SetSuperProperties(new Dictionary<string, object> { ["server_id"] = 12, ["vip_level"] = 3 });
 KazoePlus.UnsetSuperProperty("server_id");
 KazoePlus.ClearSuperProperties();
 ```
@@ -303,7 +303,7 @@ KazoePlus.ClearSuperProperties();
 - `UnsetSuperProperty`：删掉一个公共属性。
 - `ClearSuperProperties`：删掉全部公共属性。
 - 属性里有不支持的值时，这次调用整个作废，原来的公共属性不变。
-- 适合放公共属性的：区服、渠道、玩家的 VIP 等级、AB 实验分组这类"一段时间内不变、每条事件都想带"的信息。变了就再调用一次覆盖。
+- 适合放公共属性的：区服、玩家的 VIP 等级、AB 实验分组这类"一段时间内不变、每条事件都想带"的信息。变了就再调用一次覆盖。
 - **归因渠道 `media_source`、`campaign` 也是公共属性，iOS、Android 包必须接入（PC 包不接入）**，但不在启动时设：要等归因 SDK 回调给出结果后再用 `SetSuperProperties` 设，并记一条 `attribution` 事件（自然量也记，`media_source` 写 `organic`），写法见 [§7](#7-必须接入归因渠道)。拿不到归因时什么都别设，不要先填 `""`、`unknown` 这类占位值。
 
 ### Flush：立即发送
@@ -430,15 +430,6 @@ void OnAttributionResult(AttributionResult result)   // 回调名、参数类型
 ## 9. 常见埋点场景
 
 下面是常见的写法，事件名、属性名按你们自己的埋点方案来。**归因渠道不在这里，见 [§7](#7-必须接入归因渠道)，iOS、Android 包必须接入。**
-
-**启动时设置公共属性**：
-
-```csharp
-KazoePlus.Init(config);
-// 紧跟在 Init 后面：启动事件也会带上
-KazoePlus.SetSuperProperties(new Dictionary<string, object> { ["channel"] = "taptap" });
-// 归因渠道 media_source / campaign 不在这里设：等归因 SDK 回调，见 §7（iOS、Android 包必须接入）
-```
 
 **玩家登录、选服、选角色**：
 
@@ -652,7 +643,7 @@ privacyDialog.OnDecline += () => KazoePlus.OptOutTracking();
 - [ ] 设备 ID 和游戏服务器是同一套（§5）：用做法 A 的，初始化时传入了游戏自己内部的设备 ID；用做法 B 的，把 KazoePlus SDK 生成的设备 ID 读出来发给了游戏服务器。用调试模式核对一次，客户端和服务器报的 `#distinct_id` 是同一个值。
 - [ ] **iOS、Android 包的归因渠道已接入（§7）**：拿到归因结果时把 `media_source`（转小写，自然量写 `organic`）、`campaign` 设成了公共属性，并记了 `attribution` 事件；用调试模式确认 `attribution` 的结果是 `ok`；拿不到归因时什么都没写（没有传 `""`、`unknown` 这类占位值）。
 - [ ] 玩家登录（选好角色）后调用了 `Login`，登出时调用了 `Logout`，切换角色时用新的角色 ID 调用了 `Login`。
-- [ ] 区服、渠道这类信息设成了公共属性，切换时更新了。
+- [ ] 区服、VIP 等级这类信息设成了公共属性，切换时更新了。
 - [ ] 需要征求同意的地区（或渠道）打开了 `RequireConsent`，并且在玩家同意时调用了 `OptInTracking()`、拒绝时调用了 `OptOutTracking()`。
 - [ ] 用调试模式把每个自定义事件都发一遍，结果都是 `ok`，事件名、属性名、属性类型和埋点方案一致。
 - [ ] 用正式的构建设置（IL2CPP、裁剪级别）打包，在真机（iOS、Android 各一台）和要发的 PC 平台上各跑一次，确认收到了 `kp_app_start`、`kp_app_end`。

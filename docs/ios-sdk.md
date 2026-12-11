@@ -180,7 +180,7 @@ KazoePlus.initialize(config: config)
 - **`init` 之前的调用被忽略**：在 `init` 之前（或者 `init` 因为 `appId`、`clientKey`、`serverUrl` 有空的而没成功时）调用其他方法，什么都不做，并且**不管开没开日志**都会提示一次：`还没有 init（或者 init 没成功），xxx 被忽略。请先调用 initWithConfig:`。
 - **任意线程都能调用**：所有方法都可以在任意线程调用。SDK 在调用的线程上只做参数检查、记下时间，网络和磁盘操作都在 SDK 自己的后台队列里做，不卡主线程。
 - **不会抛异常、不会让 App 崩溃**：参数不对时只在打开日志时提示，这次调用被忽略。
-- **`init` 之后紧接着调用的 `setDistinctId`、`login`、`setSuperProperties` 对启动事件也生效**：启动时的 `kp_app_install`、`kp_app_start` 推迟到这段代码（主线程的这一轮）之后才记（在那之前有 `track`、`flush` 时提前记，保证它们排在最前面），时间仍然是 `init` 的时间。所以如果启动时就知道角色 ID、渠道这些，**紧跟在 `init` 后面、第一次 `track` 之前设置**，启动事件也会带上。
+- **`init` 之后紧接着调用的 `setDistinctId`、`login`、`setSuperProperties` 对启动事件也生效**：启动时的 `kp_app_install`、`kp_app_start` 推迟到这段代码（主线程的这一轮）之后才记（在那之前有 `track`、`flush` 时提前记，保证它们排在最前面），时间仍然是 `init` 的时间。所以如果启动时就知道角色 ID、区服这些，**紧跟在 `init` 后面、第一次 `track` 之前设置**，启动事件也会带上。
 
 ## 5. 基本概念
 
@@ -189,7 +189,7 @@ KazoePlus.initialize(config: config)
 **属性**：描述这次事件的键值对。属性分三种，**同名时后者覆盖前者**：
 
 1. **预置属性**：SDK 自动采集的设备、系统信息，都以 `#` 开头，比如 `#os_version`、`#device_model`。见 §11。
-2. **公共属性**：用 `setSuperProperties` 设置，之后每条事件都自动带上，比如区服、渠道。会保存在手机上，下次启动还在。
+2. **公共属性**：用 `setSuperProperties` 设置，之后每条事件都自动带上，比如区服、VIP 等级。会保存在手机上，下次启动还在。
 3. **事件属性**：`track` 时传的属性，只对这一条事件有效。
 
 **设备 ID（`#distinct_id`）**：标识一台设备。默认由 SDK 第一次启动时生成一个随机 ID，存在 Keychain 里，**卸载重装后不变**；用备份恢复到另一台手机时会生成新的 ID（并报一次 `kp_app_install`），不会两台手机共用一个。游戏有自己内部的设备 ID 时（做法 A），在初始化配置里用 `distinctId` 传进来，SDK 就用它（并保存）。每条事件都带。
@@ -308,13 +308,13 @@ let id = KazoePlus.distinctId()
 + (void)clearSuperProperties;
 
 // 调用
-[KazoePlus setSuperProperties:@{@"server_id": @12, @"channel": @"appstore"}];
+[KazoePlus setSuperProperties:@{@"server_id": @12, @"vip_level": @3}];
 [KazoePlus unsetSuperProperty:@"server_id"];
 [KazoePlus clearSuperProperties];
 ```
 
 ```swift
-KazoePlus.setSuperProperties(["server_id": 12, "channel": "appstore"])
+KazoePlus.setSuperProperties(["server_id": 12, "vip_level": 3])
 KazoePlus.unsetSuperProperty("server_id")
 KazoePlus.clearSuperProperties()
 ```
@@ -323,7 +323,7 @@ KazoePlus.clearSuperProperties()
 - `unsetSuperProperty`：删掉一个公共属性。
 - `clearSuperProperties`：删掉全部公共属性。
 - 属性里有不能转成 JSON 的值时，这次调用整个作废，原来的公共属性不变。
-- 适合放公共属性的：区服、渠道、玩家的 VIP 等级、AB 实验分组这类"一段时间内不变、每条事件都想带"的信息。变了就再调用一次覆盖。
+- 适合放公共属性的：区服、玩家的 VIP 等级、AB 实验分组这类"一段时间内不变、每条事件都想带"的信息。变了就再调用一次覆盖。
 - **归因渠道 `media_source`、`campaign` 也是公共属性，必须接入**，但不在启动时设：要等归因 SDK 回调给出结果后再用 `setSuperProperties` 设，并记一条 `attribution` 事件（自然量也记，`media_source` 写 `organic`），写法见 [§7](#7-必须接入归因渠道)。拿不到归因时什么都别设，不要先填 `""`、`unknown` 这类占位值。
 
 ### flush：立即发送
@@ -496,22 +496,6 @@ func onAttributionResult(_ result: AttributionResult) {   // 回调名、参数�
 ## 9. 常见埋点场景
 
 下面是常见的写法，事件名、属性名按你们自己的埋点方案来。**归因渠道不在这里，见 [§7](#7-必须接入归因渠道)，每个游戏都必须接入。**
-
-**启动时设置公共属性**：
-
-```objc
-[KazoePlus initWithConfig:config];
-// 紧跟在 init 后面：启动事件也会带上
-[KazoePlus setSuperProperties:@{@"channel": @"appstore"}];
-// 归因渠道 media_source / campaign 不在这里设：等归因 SDK 回调，见 §7（必须接入）
-```
-
-```swift
-KazoePlus.initialize(config: config)
-// 紧跟在 init 后面：启动事件也会带上
-KazoePlus.setSuperProperties(["channel": "appstore"])
-// 归因渠道 media_source / campaign 不在这里设：等归因 SDK 回调，见 §7（必须接入）
-```
 
 **玩家登录、选服、选角色**：
 
@@ -758,7 +742,7 @@ showPrivacyDialog(onAgree: {
 - [ ] 设备 ID 和游戏服务器是同一套（§5）：用做法 A 的，初始化时传入了游戏自己内部的设备 ID；用做法 B 的，把 KazoePlus SDK 生成的设备 ID 读出来发给了游戏服务器。用调试模式核对一次，客户端和服务器报的 `#distinct_id` 是同一个值。
 - [ ] **归因渠道已接入（§7）**：拿到归因结果时把 `media_source`（转小写，自然量写 `organic`）、`campaign` 设成了公共属性，并记了 `attribution` 事件；用调试模式确认 `attribution` 的结果是 `ok`；拿不到归因时什么都没写（没有传 `""`、`unknown` 这类占位值）。
 - [ ] 玩家登录（选好角色）后调用了 `login`，登出时调用了 `logout`，切换角色时用新的角色 ID 调用了 `login`。
-- [ ] 区服、渠道这类信息设成了公共属性，切换时更新了。
+- [ ] 区服、VIP 等级这类信息设成了公共属性，切换时更新了。
 - [ ] 需要征求同意的地区打开了 `requireConsent`，并且在玩家同意时调用了 `optInTracking`、拒绝时调用了 `optOutTracking`。
 - [ ] 用调试模式把每个自定义事件都发一遍，结果都是 `ok`，事件名、属性名、属性类型和埋点方案一致。
 - [ ] 在真机上跑一遍：启动、退到后台、回到前台，确认收到了 `kp_app_start`、`kp_app_end`。

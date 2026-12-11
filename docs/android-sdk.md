@@ -179,7 +179,7 @@ KazoePlus.init(this, KPConfig("your_app_id", "your_client_key", "https://collect
   - 在主线程上 `init` 时，"紧接着"指同一段主线程代码：`kp_app_install`、`kp_app_start` 在这段代码之后才记（`kp_app_install` 遇到 `track`、`flush` 会提前记，时间是 `init` 的时间；`init` 时已经在前台的 `kp_app_start` 时间是补记的那一刻，`init` 之后马上 `track` 的事件会排在它前面）。
   - 在别的线程上 `init` 时，启动事件在 `init` 之后 1 秒再记（在那之前有 `track`、`flush` 或退到后台时提前），时间是 `init` 的时间。
 
-  所以如果启动时就知道角色 ID、渠道这些，**紧跟在 `init` 后面、第一次 `track` 之前设置**，启动事件也会带上。
+  所以如果启动时就知道角色 ID、区服这些，**紧跟在 `init` 后面、第一次 `track` 之前设置**，启动事件也会带上。
 - **多进程**：App 里有推送、广告之类的 `:xxx` 子进程时，`Application.onCreate` 在每个进程里都会执行；SDK 只在主进程里生效，子进程里的 `init` 被忽略（打一条警告），子进程里的调用什么都不做。不用你自己判断进程。
 
 ## 5. 基本概念
@@ -189,7 +189,7 @@ KazoePlus.init(this, KPConfig("your_app_id", "your_client_key", "https://collect
 **属性**：描述这次事件的键值对。属性分三种，**同名时后者覆盖前者**：
 
 1. **预置属性**：SDK 自动采集的设备、系统信息，都以 `#` 开头，比如 `#os_version`、`#device_model`。见 §11。
-2. **公共属性**：用 `setSuperProperties` 设置，之后每条事件都自动带上，比如区服、渠道。会保存在手机上，下次启动还在。
+2. **公共属性**：用 `setSuperProperties` 设置，之后每条事件都自动带上，比如区服、VIP 等级。会保存在手机上，下次启动还在。
 3. **事件属性**：`track` 时传的属性，只对这一条事件有效。
 
 **设备 ID（`#distinct_id`）**：标识一台设备。默认由 SDK 第一次启动时生成一个随机 ID，保存在 App 的私有存储里；**卸载、清除应用数据后会重新生成**（并再报一次 `kp_app_install`）。SDK 不读 Android ID、广告 ID、IMEI。游戏有自己内部的设备 ID 时（做法 A），在初始化配置里用 `setDistinctId` 传进来，SDK 就用它（并保存）。每条事件都带。
@@ -296,7 +296,7 @@ public static void clearSuperProperties()
 ```
 
 ```java
-KazoePlus.setSuperProperties(new JSONObject().put("server_id", 12).put("channel", "huawei"));
+KazoePlus.setSuperProperties(new JSONObject().put("server_id", 12).put("vip_level", 3));
 KazoePlus.unsetSuperProperty("server_id");
 KazoePlus.clearSuperProperties();
 ```
@@ -305,7 +305,7 @@ KazoePlus.clearSuperProperties();
 - `unsetSuperProperty`：删掉一个公共属性。
 - `clearSuperProperties`：删掉全部公共属性。
 - 属性嵌套过深（比如循环引用）时，这次调用整个作废，原来的公共属性不变。
-- 适合放公共属性的：区服、渠道、玩家的 VIP 等级、AB 实验分组这类"一段时间内不变、每条事件都想带"的信息。变了就再调用一次覆盖。
+- 适合放公共属性的：区服、玩家的 VIP 等级、AB 实验分组这类"一段时间内不变、每条事件都想带"的信息。变了就再调用一次覆盖。
 - **归因渠道 `media_source`、`campaign` 也是公共属性，必须接入**，但不在启动时设：要等归因 SDK 回调给出结果后再用 `setSuperProperties` 设，并记一条 `attribution` 事件（自然量也记，`media_source` 写 `organic`），写法见 [§7](#7-必须接入归因渠道)。拿不到归因时什么都别设，不要先填 `""`、`unknown` 这类占位值。
 
 ### flush：立即发送
@@ -433,15 +433,6 @@ void onAttributionResult(AttributionResult result) {   // 回调名、参数类�
 ## 9. 常见埋点场景
 
 下面是常见的写法，事件名、属性名按你们自己的埋点方案来。**归因渠道不在这里，见 [§7](#7-必须接入归因渠道)，每个游戏都必须接入。**为了简短，省略了 `JSONException` 的处理。
-
-**启动时设置公共属性**：
-
-```java
-KazoePlus.init(this, config);
-// 紧跟在 init 后面：启动事件也会带上
-KazoePlus.setSuperProperties(new JSONObject().put("channel", "huawei"));   // 你们的渠道标识
-// 归因渠道 media_source / campaign 不在这里设：等归因 SDK 回调，见 §7（必须接入）
-```
 
 **玩家登录、选服、选角色**：
 
@@ -624,7 +615,7 @@ privacyDialog.setOnDecline(() -> KazoePlus.optOutTracking());
 - [ ] 设备 ID 和游戏服务器是同一套（§5）：用做法 A 的，初始化时传入了游戏自己内部的设备 ID；用做法 B 的，把 KazoePlus SDK 生成的设备 ID 读出来发给了游戏服务器。用调试模式核对一次，客户端和服务器报的 `#distinct_id` 是同一个值。
 - [ ] **归因渠道已接入（§7）**：拿到归因结果时把 `media_source`（转小写，自然量写 `organic`）、`campaign` 设成了公共属性，并记了 `attribution` 事件；用调试模式确认 `attribution` 的结果是 `ok`；拿不到归因时什么都没写（没有传 `""`、`unknown` 这类占位值）。
 - [ ] 玩家登录（选好角色）后调用了 `login`，登出时调用了 `logout`，切换角色时用新的角色 ID 调用了 `login`。
-- [ ] 区服、渠道这类信息设成了公共属性，切换时更新了。
+- [ ] 区服、VIP 等级这类信息设成了公共属性，切换时更新了。
 - [ ] 需要征求同意的地区（或渠道）打开了 `requireConsent`，并且在玩家同意时调用了 `optInTracking()`、拒绝时调用了 `optOutTracking()`。
 - [ ] 用调试模式把每个自定义事件都发一遍，结果都是 `ok`，事件名、属性名、属性类型和埋点方案一致。
 - [ ] 打开了 R8 的 release 包也跑一遍，确认事件照常上报。
